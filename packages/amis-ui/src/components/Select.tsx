@@ -748,10 +748,10 @@ export class Select extends React.Component<SelectProps, SelectState> {
 
   @autobind
   clearValue(e: React.MouseEvent<any>) {
-    const onChange = this.props.onChange;
+    const {onChange, multiple, resetValue} = this.props;
     e.preventDefault();
     e.stopPropagation();
-    onChange(this.props.resetValue);
+    onChange(multiple ? [] : resetValue);
   }
 
   @autobind

@@ -1010,3 +1010,143 @@ test('Choose default search results should be more relevant', async () => {
 
   expect(container.querySelectorAll('[role="option"]').length).toBe(2);
 });
+
+test('Renderer:select multiple clear with joinValues false and extractValue false', async () => {
+  const onSubmit = jest.fn();
+  const {container, getByText} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'select',
+            name: 'select',
+            multiple: true,
+            clearable: true,
+            joinValues: false,
+            extractValue: false,
+            options: [
+              {label: 'OptionA', value: 'a'},
+              {label: 'OptionB', value: 'b'}
+            ]
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  // 打开下拉并选中两个选项
+  fireEvent.click(container.querySelector('.cxd-Select')!);
+  await wait(200);
+  fireEvent.click(getByText('OptionA'));
+  await wait(200);
+  fireEvent.click(getByText('OptionB'));
+  await wait(200);
+
+  // 点清空按钮
+  fireEvent.click(container.querySelector('.cxd-Select-clear')!);
+  await wait(200);
+
+  // 提交表单
+  fireEvent.click(getByText('Submit'));
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  // 多选 + joinValues:false + extractValue:false 清空应输出 []
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({select: []});
+});
+
+test('Renderer:select multiple clear with joinValues false and extractValue true', async () => {
+  const onSubmit = jest.fn();
+  const {container, getByText} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'select',
+            name: 'select',
+            multiple: true,
+            clearable: true,
+            joinValues: false,
+            extractValue: true,
+            options: [
+              {label: 'OptionA', value: 'a'},
+              {label: 'OptionB', value: 'b'}
+            ]
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  fireEvent.click(container.querySelector('.cxd-Select')!);
+  await wait(200);
+  fireEvent.click(getByText('OptionA'));
+  await wait(200);
+  fireEvent.click(getByText('OptionB'));
+  await wait(200);
+
+  fireEvent.click(container.querySelector('.cxd-Select-clear')!);
+  await wait(200);
+
+  fireEvent.click(getByText('Submit'));
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  // 多选 + joinValues:false + extractValue:true 清空应输出 []
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({select: []});
+});
+
+test('Renderer:select multiple clear with joinValues true', async () => {
+  const onSubmit = jest.fn();
+  const {container, getByText} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'select',
+            name: 'select',
+            multiple: true,
+            clearable: true,
+            joinValues: true,
+            options: [
+              {label: 'OptionA', value: 'a'},
+              {label: 'OptionB', value: 'b'}
+            ]
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  fireEvent.click(container.querySelector('.cxd-Select')!);
+  await wait(200);
+  fireEvent.click(getByText('OptionA'));
+  await wait(200);
+  fireEvent.click(getByText('OptionB'));
+  await wait(200);
+
+  fireEvent.click(container.querySelector('.cxd-Select-clear')!);
+  await wait(200);
+
+  fireEvent.click(getByText('Submit'));
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  // 多选 + joinValues:true 清空应输出 ''
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({select: ''});
+});

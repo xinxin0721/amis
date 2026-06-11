@@ -542,11 +542,11 @@ export class OptionsControlBase<
   }
 
   doAction(action: ActionObject, data: object, throwErrors: boolean) {
-    const {resetValue, onChange} = this.props;
+    const {resetValue, onChange, multiple, joinValues} = this.props;
     const actionType = action?.actionType as string;
 
     if (actionType === 'clear') {
-      onChange?.('');
+      onChange?.(multiple && !joinValues ? [] : '');
     } else if (actionType === 'reset') {
       onChange?.(resetValue ?? '');
     }
