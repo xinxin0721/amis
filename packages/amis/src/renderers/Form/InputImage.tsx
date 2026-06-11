@@ -1158,15 +1158,14 @@ export default class ImageControl extends React.Component<
   }
 
   cancelCrop() {
-    this.setState(
-      {
-        cropFile: undefined,
-        cropFileName: undefined,
-        locked: false,
-        lockedReason: ''
-      },
-      this.onChange
-    );
+    this.reuploadIndex = undefined;
+    this.setState({
+      cropFile: undefined,
+      cropFileName: undefined,
+      locked: false,
+      lockedReason: '',
+      dropMultiple: this.props.multiple
+    });
   }
 
   rotatableCrop() {
