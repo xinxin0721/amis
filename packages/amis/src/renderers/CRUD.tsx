@@ -1219,7 +1219,8 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     store.updateQuery(
       {
         ...resetQuery,
-        ...store.pristineQuery
+        ...store.pristineQuery,
+        [pageField || 'page']: 1
       },
       syncLocation && env && env.updateLocation
         ? (location: any) => env.updateLocation(location)

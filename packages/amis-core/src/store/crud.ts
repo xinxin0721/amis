@@ -282,6 +282,15 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
             items = sortArray(items, self.query.orderBy, dir);
           }
 
+          // 过滤后的数据可能变少，当前页可能越界，自动回退到第 1 页
+          const maxPage = Math.max(
+            1,
+            Math.ceil(items.length / self.perPage)
+          );
+          if (self.page > maxPage) {
+            self.page = 1;
+          }
+
           const data = {
             ...self.data,
             count: items.length,
