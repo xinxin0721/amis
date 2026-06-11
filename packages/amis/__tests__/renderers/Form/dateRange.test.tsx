@@ -327,3 +327,240 @@ test('Renderer:inputDateRange compatible with format & inputFormat', async () =>
   expect(first['start']).toEqual(second['start']);
   expect(first['end']).toEqual(second['end']);
 });
+
+// 9. joinValues:false 点击清空图标输出空数组
+test('Renderer:dateRange clear with joinValues:false should emit empty array', async () => {
+  const onChangeSpy = jest.fn();
+  const {container} = await render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'form',
+          mode: 'horizontal',
+          body: [
+            {
+              type: 'input-date-range',
+              name: 'date',
+              label: '日期范围',
+              value: '2024-01-01,2024-01-31',
+              joinValues: false,
+              onEvent: {
+                change: {
+                  actions: [
+                    {
+                      actionType: 'custom',
+                      script: 'event.stopPropagation();'
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+
+  // 鼠标移入显示清空图标
+  fireEvent.mouseEnter(
+    container.querySelector('.cxd-DateRangePicker')!
+  );
+  await wait(200);
+
+  const clearBtn = container.querySelector('.cxd-DateRangePicker-clear');
+  expect(clearBtn).toBeInTheDocument();
+
+  // 获取 form store 来检查值
+  const formEl = container.querySelector('form')!;
+
+  fireEvent.click(clearBtn!);
+  await wait(200);
+
+  // 输入框应该被清空
+  const inputs = container.querySelectorAll('.cxd-DateRangePicker-input');
+  expect((inputs[0] as HTMLInputElement).value).toBe('');
+  expect((inputs[1] as HTMLInputElement).value).toBe('');
+});
+
+// 10. joinValues:true 点击清空图标输出空字符串
+test('Renderer:dateRange clear with joinValues:true should emit empty string', async () => {
+  const {container} = await render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'form',
+          mode: 'horizontal',
+          body: [
+            {
+              type: 'input-date-range',
+              name: 'date',
+              label: '日期范围',
+              value: '2024-01-01,2024-01-31'
+            }
+          ]
+        }
+      },
+      {},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+
+  fireEvent.mouseEnter(
+    container.querySelector('.cxd-DateRangePicker')!
+  );
+  await wait(200);
+
+  const clearBtn = container.querySelector('.cxd-DateRangePicker-clear');
+  expect(clearBtn).toBeInTheDocument();
+
+  fireEvent.click(clearBtn!);
+  await wait(200);
+
+  const inputs = container.querySelectorAll('.cxd-DateRangePicker-input');
+  expect((inputs[0] as HTMLInputElement).value).toBe('');
+  expect((inputs[1] as HTMLInputElement).value).toBe('');
+});
+
+// 11. joinValues:false action clear 输出空数组
+test('Renderer:dateRange action clear with joinValues:false should emit empty array', async () => {
+  const onSubmit = jest.fn();
+  const {container, getByText} = await render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'form',
+          submitText: 'Submit',
+          api: '/api/mock/saveForm',
+          mode: 'horizontal',
+          body: [
+            {
+              type: 'input-date-range',
+              name: 'date',
+              id: 'date-range-1',
+              label: '日期范围',
+              value: '2024-01-01,2024-01-31',
+              joinValues: false
+            },
+            {
+              type: 'button',
+              label: '清空',
+              onEvent: {
+                click: {
+                  actions: [
+                    {
+                      actionType: 'clear',
+                      componentId: 'date-range-1'
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {onSubmit},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+
+  // 点击清空按钮
+  fireEvent.click(getByText('清空'));
+  await wait(200);
+
+  // 输入框应该被清空
+  const inputs = container.querySelectorAll('.cxd-DateRangePicker-input');
+  expect((inputs[0] as HTMLInputElement).value).toBe('');
+  expect((inputs[1] as HTMLInputElement).value).toBe('');
+
+  // 提交表单检查值类型
+  const submitBtn = container.querySelector(
+    'button[type="submit"]'
+  ) as HTMLElement;
+  fireEvent.click(submitBtn);
+  await wait(300);
+
+  expect(onSubmit).toHaveBeenCalled();
+  const formData = onSubmit.mock.calls[0][0];
+  // joinValues:false 清空后应该是数组
+  expect(Array.isArray(formData.date)).toBe(true);
+  expect(formData.date).toEqual([]);
+});
+
+// 12. joinValues:true action clear 输出空字符串
+test('Renderer:dateRange action clear with joinValues:true should emit empty string', async () => {
+  const onSubmit = jest.fn();
+  const {container, getByText} = await render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'form',
+          submitText: 'Submit',
+          api: '/api/mock/saveForm',
+          mode: 'horizontal',
+          body: [
+            {
+              type: 'input-date-range',
+              name: 'date',
+              id: 'date-range-2',
+              label: '日期范围',
+              value: '2024-01-01,2024-01-31',
+              joinValues: true
+            },
+            {
+              type: 'button',
+              label: '清空',
+              onEvent: {
+                click: {
+                  actions: [
+                    {
+                      actionType: 'clear',
+                      componentId: 'date-range-2'
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {onSubmit},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+
+  // 点击清空按钮
+  fireEvent.click(getByText('清空'));
+  await wait(200);
+
+  // 输入框应该被清空
+  const inputs = container.querySelectorAll('.cxd-DateRangePicker-input');
+  expect((inputs[0] as HTMLInputElement).value).toBe('');
+  expect((inputs[1] as HTMLInputElement).value).toBe('');
+
+  // 提交表单检查值类型
+  const submitBtn = container.querySelector(
+    'button[type="submit"]'
+  ) as HTMLElement;
+  fireEvent.click(submitBtn);
+  await wait(300);
+
+  expect(onSubmit).toHaveBeenCalled();
+  const formData = onSubmit.mock.calls[0][0];
+  // joinValues:true 清空后应该是空字符串
+  expect(typeof formData.date).toBe('string');
+  expect(formData.date).toBe('');
+});

@@ -1118,11 +1118,11 @@ export class DateRangePicker extends React.Component<
 
   // 手动控制输入时间
   startInputChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const {onChange, displayFormat, inputFormat, utc} = this.props;
+    const {onChange, displayFormat, inputFormat, utc, joinValues} = this.props;
     const value = e.currentTarget.value;
     this.setState({startInputValue: value});
     if (value === '') {
-      onChange('');
+      onChange(joinValues ? '' : []);
     } else {
       let newDate = this.getStartDateByDuration(
         moment(value, displayFormat || inputFormat)
@@ -1132,11 +1132,11 @@ export class DateRangePicker extends React.Component<
   }
 
   endInputChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const {onChange, displayFormat, inputFormat, utc} = this.props;
+    const {onChange, displayFormat, inputFormat, utc, joinValues} = this.props;
     const value = e.currentTarget.value;
     this.setState({endInputValue: value});
     if (value === '') {
-      onChange('');
+      onChange(joinValues ? '' : []);
     } else {
       let newDate = this.getEndDateByDuration(
         moment(value, displayFormat || inputFormat)
@@ -1443,16 +1443,16 @@ export class DateRangePicker extends React.Component<
   clearValue(e: React.MouseEvent<any>) {
     e.preventDefault();
     e.stopPropagation();
-    const {onChange} = this.props;
+    const {onChange, joinValues} = this.props;
     this.setState({startInputValue: '', endInputValue: ''});
-    onChange('');
+    onChange(joinValues ? '' : []);
   }
 
   // 清空
   clear() {
-    const {onChange} = this.props;
+    const {onChange, joinValues} = this.props;
     this.setState({startInputValue: '', endInputValue: ''});
-    onChange('');
+    onChange(joinValues ? '' : []);
   }
 
   // 重置
