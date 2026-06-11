@@ -119,6 +119,13 @@ export const ComboStore = iRendererStore
         const start = this.offset;
         const end = start + self.perPage;
         return items.slice(start, end);
+      },
+
+      getLastPage(totalCount: number) {
+        if (self.perPage <= 0) {
+          return 1;
+        }
+        return Math.max(1, Math.ceil(totalCount / self.perPage));
       }
     };
   })

@@ -765,11 +765,11 @@ export default class ComboControl extends React.Component<ComboProps> {
     this.keys.splice(key, 1);
     value.splice(key, 1);
 
-    const lastPage = store.perPage
-      ? 1
-      : Math.ceil(value.length / store.perPage);
-    if (store.page > lastPage) {
-      store.changePage(lastPage);
+    if (store.perPage) {
+      const lastPage = store.getLastPage(value.length);
+      if (store.page > lastPage) {
+        store.changePage(lastPage);
+      }
     }
 
     if (flat && joinValues) {

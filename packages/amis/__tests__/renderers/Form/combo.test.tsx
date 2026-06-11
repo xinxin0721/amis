@@ -1013,3 +1013,144 @@ test('Renderer:combo 内部表单项与 combo 同名', async () => {
   await wait(400);
   expect(input.value).toBe('123');
 });
+
+// 11. combo 删除分页：删除后当前页未越界，保留当前页
+test('Renderer:combo pagination stays on current page after delete', async () => {
+  const {container} = await setup([
+    {
+      type: 'combo',
+      name: 'combo',
+      label: 'combo',
+      multiple: true,
+      perPage: 2,
+      items: [{name: 'text', type: 'input-text'}],
+      value: [
+        {text: 'a1'},
+        {text: 'a2'},
+        {text: 'a3'},
+        {text: 'a4'},
+        {text: 'a5'}
+      ]
+    }
+  ]);
+
+  const pager = container.querySelector('.cxd-Combo-pager')!;
+
+  // 切换到第 2 页
+  fireEvent.click(within(pager).getByText('2'));
+  await wait(200);
+  expect(pager.querySelector('.is-active')!.textContent).toBe('2');
+
+  // 删第 2 页的第一条
+  const delBtn = container.querySelector('.cxd-Combo-delBtn')!;
+  fireEvent.click(delBtn);
+  await wait(200);
+
+  // 删除后 4 条，lastPage = ceil(4/2) = 2，当前页 2 未越界，保留第 2 页
+  expect(
+    container.querySelector('.cxd-Combo-pager .is-active')!.textContent
+  ).toBe('2');
+});
+
+// 12. combo 删除分页：删除最后一页最后一条，跳到新最后页
+test('Renderer:combo pagination jumps to last page when current exceeds', async () => {
+  const {container} = await setup([
+    {
+      type: 'combo',
+      name: 'combo',
+      label: 'combo',
+      multiple: true,
+      perPage: 2,
+      items: [{name: 'text', type: 'input-text'}],
+      value: [
+        {text: 'a1'},
+        {text: 'a2'},
+        {text: 'a3'},
+        {text: 'a4'},
+        {text: 'a5'}
+      ]
+    }
+  ]);
+
+  const pager = container.querySelector('.cxd-Combo-pager')!;
+
+  // 切换到第 3 页（只有 1 条数据）
+  fireEvent.click(within(pager).getByText('3'));
+  await wait(200);
+  expect(pager.querySelector('.is-active')!.textContent).toBe('3');
+
+  // 删第 3 页唯一的一条
+  const delBtn = container.querySelector('.cxd-Combo-delBtn')!;
+  fireEvent.click(delBtn);
+  await wait(200);
+
+  // 删除后 4 条，lastPage = ceil(4/2) = 2，当前页 3 > 2，跳到第 2 页
+  expect(
+    container.querySelector('.cxd-Combo-pager .is-active')!.textContent
+  ).toBe('2');
+});
+
+// 13. combo 删除分页：deleteApi 失败时不改页码和值
+test('Renderer:combo pagination unchanged when deleteApi fails', async () => {
+  const fetcher = jest.fn().mockImplementation(() =>
+    Promise.resolve({
+      data: {
+        status: 500,
+        msg: 'delete failed'
+      }
+    })
+  );
+
+  const {container, baseElement} = await setup(
+    [
+      {
+        type: 'combo',
+        name: 'combo',
+        label: 'combo',
+        multiple: true,
+        perPage: 2,
+        deleteApi: '/api/delete',
+        items: [{name: 'text', type: 'input-text'}],
+        value: [
+          {text: 'a1'},
+          {text: 'a2'},
+          {text: 'a3'},
+          {text: 'a4'},
+          {text: 'a5'}
+        ]
+      }
+    ],
+    {fetcher}
+  );
+
+  const pager = container.querySelector('.cxd-Combo-pager')!;
+
+  // 切换到第 3 页
+  fireEvent.click(within(pager).getByText('3'));
+  await wait(200);
+  expect(pager.querySelector('.is-active')!.textContent).toBe('3');
+
+  // 点删除按钮
+  const delBtn = container.querySelector('.cxd-Combo-delBtn')!;
+  fireEvent.click(delBtn);
+  await wait(200);
+
+  // 确认弹窗中点确认
+  fireEvent.click(
+    await within(baseElement.querySelector('.cxd-Modal-footer')!).findByText(
+      '确认'
+    )
+  );
+  await wait(300);
+
+  // deleteApi 被调用但返回失败
+  expect(fetcher).toHaveBeenCalled();
+
+  // 页码不变，仍在第 3 页
+  expect(
+    container.querySelector('.cxd-Combo-pager .is-active')!.textContent
+  ).toBe('3');
+
+  // 第 3 页仍显示 1 条数据
+  expect(container.querySelectorAll('.cxd-Combo-item')).toHaveLength(1);
+});
