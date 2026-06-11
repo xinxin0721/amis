@@ -765,11 +765,13 @@ export default class ComboControl extends React.Component<ComboProps> {
     this.keys.splice(key, 1);
     value.splice(key, 1);
 
-    const lastPage = store.perPage
-      ? 1
-      : Math.ceil(value.length / store.perPage);
-    if (store.page > lastPage) {
-      store.changePage(lastPage);
+    // 删除后根据剩余数据量和 perPage 重新计算最后一页
+    // 当前页未越界就保留，删除最后一页最后一条时跳到新的最后一页
+    if (store.perPage > 0) {
+      const lastPage = Math.max(1, Math.ceil(value.length / store.perPage));
+      if (store.page > lastPage) {
+        store.changePage(lastPage);
+      }
     }
 
     if (flat && joinValues) {

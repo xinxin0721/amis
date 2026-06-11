@@ -1013,3 +1013,245 @@ test('Renderer:combo 内部表单项与 combo 同名', async () => {
   await wait(400);
   expect(input.value).toBe('123');
 });
+
+// 11. combo 分页删除：删除后页码未越界则保留当前页
+test('Renderer:combo deleteItem with perPage should stay on current page when page is valid', async () => {
+  // 7 条数据，perPage=2 → 4 页；切到第 3 页删除 1 条 → 剩 6 条 → 3 页，page 3 未越界，应保留第 3 页
+  const {container, baseElement} = await setup([
+    {
+      type: 'combo',
+      name: 'combo',
+      label: 'combo',
+      multiple: true,
+      perPage: 2,
+      className: 'combo-pagination',
+      items: [
+        {
+          name: 'text',
+          type: 'input-text'
+        }
+      ],
+      value: [
+        {text: '1'},
+        {text: '2'},
+        {text: '3'},
+        {text: '4'},
+        {text: '5'},
+        {text: '6'},
+        {text: '7'}
+      ]
+    }
+  ]);
+
+  // 点击第 3 页
+  const pagerItems = container.querySelectorAll(
+    '.combo-pagination .cxd-Pagination-pager-item'
+  );
+  // pagerItems 包含：prev, 1, 2, 3, 4, next → 第3页是 index 3
+  const page3Btn = Array.from(pagerItems).find(
+    el => el.textContent?.trim() === '3'
+  );
+  expect(page3Btn).toBeTruthy();
+  fireEvent.click(page3Btn!);
+  await wait(200);
+
+  // 确认当前在第 3 页
+  const activePage = container.querySelector(
+    '.combo-pagination .cxd-Pagination-pager-item.is-active'
+  );
+  expect(activePage?.textContent?.trim()).toBe('3');
+
+  // 当前页应有 2 条数据 (第5、6条)
+  let comboItems = container.querySelectorAll(
+    '.combo-pagination .cxd-Combo-item'
+  );
+  expect(comboItems.length).toBe(2);
+
+  // 点击第一条的删除按钮
+  const delBtns = container.querySelectorAll(
+    '.combo-pagination .cxd-Combo-delBtn'
+  );
+  expect(delBtns.length).toBeGreaterThan(0);
+  fireEvent.click(delBtns[0]);
+  await wait(300);
+
+  // 删除后应仍在第 3 页（剩 6 条 → 3 页，page 3 未越界）
+  const activePageAfter = container.querySelector(
+    '.combo-pagination .cxd-Pagination-pager-item.is-active'
+  );
+  expect(activePageAfter?.textContent?.trim()).toBe('3');
+
+  // 当前页应有 2 条数据（原来第5条被删，原第6、7条前移到了第3页）
+  comboItems = container.querySelectorAll(
+    '.combo-pagination .cxd-Combo-item'
+  );
+  expect(comboItems.length).toBe(2);
+});
+
+// 12. combo 分页删除：删除最后一页最后一条时跳到新的最后一页
+test('Renderer:combo deleteItem with perPage should jump to new last page when deleting last item on last page', async () => {
+  // 5 条数据，perPage=2 → 3 页；第 3 页有 1 条，删除后剩 4 条 → 2 页，page 3 越界 → 跳到第 2 页
+  const {container} = await setup([
+    {
+      type: 'combo',
+      name: 'combo',
+      label: 'combo',
+      multiple: true,
+      perPage: 2,
+      className: 'combo-pagination',
+      items: [
+        {
+          name: 'text',
+          type: 'input-text'
+        }
+      ],
+      value: [{text: '1'}, {text: '2'}, {text: '3'}, {text: '4'}, {text: '5'}]
+    }
+  ]);
+
+  // 点击第 3 页
+  const page3Btn = Array.from(
+    container.querySelectorAll('.combo-pagination .cxd-Pagination-pager-item')
+  ).find(el => el.textContent?.trim() === '3');
+  expect(page3Btn).toBeTruthy();
+  fireEvent.click(page3Btn!);
+  await wait(200);
+
+  // 确认当前在第 3 页
+  let activePage = container.querySelector(
+    '.combo-pagination .cxd-Pagination-pager-item.is-active'
+  );
+  expect(activePage?.textContent?.trim()).toBe('3');
+
+  // 第 3 页只有 1 条
+  let comboItems = container.querySelectorAll(
+    '.combo-pagination .cxd-Combo-item'
+  );
+  expect(comboItems.length).toBe(1);
+
+  // 删除
+  const delBtn = container.querySelector(
+    '.combo-pagination .cxd-Combo-delBtn'
+  );
+  expect(delBtn).toBeTruthy();
+  fireEvent.click(delBtn!);
+  await wait(300);
+
+  // 应跳到第 2 页
+  activePage = container.querySelector(
+    '.combo-pagination .cxd-Pagination-pager-item.is-active'
+  );
+  expect(activePage?.textContent?.trim()).toBe('2');
+
+  // 第 2 页有 2 条数据 (第3、4条)
+  comboItems = container.querySelectorAll(
+    '.combo-pagination .cxd-Combo-item'
+  );
+  expect(comboItems.length).toBe(2);
+});
+
+// 13. combo 分页删除：deleteApi 失败时不改页码和值
+test('Renderer:combo deleteItem with deleteApi should not change page or value when api fails', async () => {
+  const fetcher = jest.fn().mockImplementation(() =>
+    Promise.resolve({
+      data: {
+        status: 422,
+        msg: 'delete failed'
+      }
+    })
+  );
+
+  const {container} = await setup(
+    [
+      {
+        type: 'combo',
+        name: 'combo',
+        label: 'combo',
+        multiple: true,
+        perPage: 2,
+        deleteApi: '/api/combo/delete',
+        deleteConfirmText: 'Confirm delete?',
+        className: 'combo-pagination',
+        items: [
+          {
+            name: 'text',
+            type: 'input-text'
+          }
+        ],
+        value: [
+          {text: '1'},
+          {text: '2'},
+          {text: '3'},
+          {text: '4'},
+          {text: '5'}
+        ]
+      }
+    ],
+    {
+      fetcher,
+      session: 'test-combo-delete-fail'
+    }
+  );
+
+  // 切到第 3 页
+  const page3Btn = Array.from(
+    container.querySelectorAll('.combo-pagination .cxd-Pagination-pager-item')
+  ).find(el => el.textContent?.trim() === '3');
+  fireEvent.click(page3Btn!);
+  await wait(200);
+
+  // 确认在第 3 页，有 1 条数据
+  let activePage = container.querySelector(
+    '.combo-pagination .cxd-Pagination-pager-item.is-active'
+  );
+  expect(activePage?.textContent?.trim()).toBe('3');
+
+  let comboItems = container.querySelectorAll(
+    '.combo-pagination .cxd-Combo-item'
+  );
+  expect(comboItems.length).toBe(1);
+
+  // 获取删除前的输入框值
+  const inputBefore = container.querySelector(
+    '.combo-pagination .cxd-Combo-item input'
+  ) as HTMLInputElement;
+  const valueBefore = inputBefore?.value;
+
+  // 点击删除
+  const delBtn = container.querySelector(
+    '.combo-pagination .cxd-Combo-delBtn'
+  );
+  fireEvent.click(delBtn!);
+  await wait(200);
+
+  // 确认弹窗
+  const modalBody = document.querySelector('.cxd-Modal-body');
+  expect(modalBody).toBeInTheDocument();
+
+  // 点击确认
+  const confirmBtn = await within(
+    document.querySelector('.cxd-Modal-footer')!
+  ).findByText('确认');
+  fireEvent.click(confirmBtn);
+  await wait(300);
+
+  // fetcher 被调用了
+  expect(fetcher).toHaveBeenCalled();
+
+  // deleteApi 失败，页码不变，仍然在第 3 页
+  activePage = container.querySelector(
+    '.combo-pagination .cxd-Pagination-pager-item.is-active'
+  );
+  expect(activePage?.textContent?.trim()).toBe('3');
+
+  // 数据不变，仍然有 1 条
+  comboItems = container.querySelectorAll(
+    '.combo-pagination .cxd-Combo-item'
+  );
+  expect(comboItems.length).toBe(1);
+
+  const inputAfter = container.querySelector(
+    '.combo-pagination .cxd-Combo-item input'
+  ) as HTMLInputElement;
+  expect(inputAfter?.value).toBe(valueBefore);
+});
