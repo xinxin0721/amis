@@ -147,6 +147,7 @@
       "\\.(css|less|sass|scss)$": "<rootDir>/__mocks__/styleMock.js",
       "\\.(svg)$": "<rootDir>/__mocks__/svgMock.js",
       "\\.svg\\.js$": "<rootDir>/__mocks__/svgJsMock.js",
+      "^canvas$": "<rootDir>/__mocks__/canvas.js",
       "^amis\\-ui$": "<rootDir>/packages/amis-ui/src/index.tsx",
       "^amis\\-ui/lib/(.*)$": "<rootDir>/packages/amis-ui/src/$1",
       "^amis\\-core$": "<rootDir>/packages/amis-core/src/index.tsx",
