@@ -5,6 +5,7 @@ import {
   ListenerContext,
   registerAction
 } from './Action';
+import {filter} from '../utils/tpl';
 
 export interface ICopyAction extends ListenerAction {
   actionType: 'copy';
@@ -32,11 +33,15 @@ export class CopyAction implements RendererAction {
       throw new Error('env.copy is required!');
     }
 
-    if (action.args?.content) {
-      event.context.env?.copy?.(action.args.content, {
-        format: action.args?.copyFormat
-      });
+    const content = filter(action.args?.content, event.data);
+
+    if (!content) {
+      throw new Error('CopyAction: content is required!');
     }
+
+    event.context.env.copy(content, {
+      format: action.args?.copyFormat
+    });
   }
 }
 
