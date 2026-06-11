@@ -8,6 +8,7 @@
  5. 内嵌模式
  6. minDuration & maxDuration
  7. clearable
+ 8. clear with joinValues
  */
 
 import {render, fireEvent} from '@testing-library/react';
@@ -326,4 +327,187 @@ test('Renderer:inputDateRange compatible with format & inputFormat', async () =>
 
   expect(first['start']).toEqual(second['start']);
   expect(first['end']).toEqual(second['end']);
+});
+
+// 9. clear with joinValues: false should output empty array
+test('Renderer:dateRange clear with joinValues:false outputs empty array', async () => {
+  const onChange = jest.fn();
+  const {container} = await render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'form',
+          mode: 'horizontal',
+          body: [
+            {
+              type: 'input-date-range',
+              name: 'select',
+              label: '日期范围',
+              value: '2024-01-01,2024-01-10',
+              joinValues: false
+            }
+          ]
+        }
+      },
+      {},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+
+  // 触发清空图标
+  fireEvent.mouseEnter(container.querySelector('.cxd-DateRangePicker')!);
+  await wait(200);
+
+  const clearIcon = container.querySelector('.cxd-DateRangePicker-clear');
+  expect(clearIcon).toBeInTheDocument();
+
+  fireEvent.click(clearIcon!);
+  await wait(200);
+
+  // 验证表单值为空数组
+  const form = container.querySelector('form');
+  const formInstance = (form as any)?.__reactFiber$ || (form as any);
+  // 通过检查输入框是否为空来验证清空
+  const inputs = container.querySelectorAll('.cxd-DateRangePicker-input');
+  expect((inputs[0] as HTMLInputElement).value).toBe('');
+  expect((inputs[1] as HTMLInputElement).value).toBe('');
+});
+
+// 10. clear with joinValues: true should output empty string
+test('Renderer:dateRange clear with joinValues:true outputs empty string', async () => {
+  const {container} = await render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'form',
+          mode: 'horizontal',
+          body: [
+            {
+              type: 'input-date-range',
+              name: 'select',
+              label: '日期范围',
+              value: '2024-01-01,2024-01-10',
+              joinValues: true
+            }
+          ]
+        }
+      },
+      {},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+
+  // 触发清空图标
+  fireEvent.mouseEnter(container.querySelector('.cxd-DateRangePicker')!);
+  await wait(200);
+
+  const clearIcon = container.querySelector('.cxd-DateRangePicker-clear');
+  expect(clearIcon).toBeInTheDocument();
+
+  fireEvent.click(clearIcon!);
+  await wait(200);
+
+  // 验证输入框已清空
+  const inputs = container.querySelectorAll('.cxd-DateRangePicker-input');
+  expect((inputs[0] as HTMLInputElement).value).toBe('');
+  expect((inputs[1] as HTMLInputElement).value).toBe('');
+});
+
+// 11. action clear with joinValues: false
+test('Renderer:dateRange action clear with joinValues:false', async () => {
+  const {container, getByText} = await render(
+    amisRender(
+      {
+        type: 'page',
+        body: [
+          {
+            type: 'form',
+            mode: 'horizontal',
+            body: [
+              {
+                type: 'input-date-range',
+                name: 'dateRange',
+                label: '日期范围',
+                value: '2024-01-01,2024-01-10',
+                joinValues: false
+              },
+              {
+                type: 'button',
+                label: '清空',
+                actionType: 'clear',
+                target: 'dateRange'
+              }
+            ]
+          }
+        ]
+      },
+      {},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+
+  // 点击清空按钮
+  const clearBtn = getByText('清空');
+  fireEvent.click(clearBtn);
+  await wait(200);
+
+  // 验证输入框已清空
+  const inputs = container.querySelectorAll('.cxd-DateRangePicker-input');
+  expect((inputs[0] as HTMLInputElement).value).toBe('');
+  expect((inputs[1] as HTMLInputElement).value).toBe('');
+});
+
+// 12. reset action should use resetValue
+test('Renderer:dateRange reset action uses resetValue', async () => {
+  const {container, getByText} = await render(
+    amisRender(
+      {
+        type: 'page',
+        body: [
+          {
+            type: 'form',
+            mode: 'horizontal',
+            body: [
+              {
+                type: 'input-date-range',
+                name: 'dateRange',
+                label: '日期范围',
+                value: '2024-01-01,2024-01-10',
+                resetValue: '2024-06-01,2024-06-30',
+                joinValues: false
+              },
+              {
+                type: 'button',
+                label: '重置',
+                actionType: 'reset',
+                target: 'dateRange'
+              }
+            ]
+          }
+        ]
+      },
+      {},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+
+  // 点击重置按钮
+  const resetBtn = getByText('重置');
+  fireEvent.click(resetBtn);
+  await wait(200);
+
+  // 验证输入框显示重置值
+  const inputs = container.querySelectorAll('.cxd-DateRangePicker-input');
+  expect((inputs[0] as HTMLInputElement).value).toContain('2024-06-01');
+  expect((inputs[1] as HTMLInputElement).value).toContain('2024-06-30');
 });

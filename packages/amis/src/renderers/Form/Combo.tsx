@@ -637,7 +637,7 @@ export default class ComboControl extends React.Component<ComboProps> {
       store.changePage(1);
     } else {
       store.perPage &&
-        store.changePage(Math.ceil(value.length / store.perPage));
+        store.changePage(store.getLastPage(value.length));
     }
 
     this.props.onChange(value, submitOnChange, true);
@@ -696,7 +696,7 @@ export default class ComboControl extends React.Component<ComboProps> {
       store.changePage(1);
     } else {
       store.perPage &&
-        store.changePage(Math.ceil(value.length / store.perPage));
+        store.changePage(store.getLastPage(value.length));
     }
 
     store.setActiveKey(activeIndex);
@@ -765,9 +765,7 @@ export default class ComboControl extends React.Component<ComboProps> {
     this.keys.splice(key, 1);
     value.splice(key, 1);
 
-    const lastPage = store.perPage
-      ? 1
-      : Math.ceil(value.length / store.perPage);
+    const lastPage = store.getLastPage(value.length);
     if (store.page > lastPage) {
       store.changePage(lastPage);
     }

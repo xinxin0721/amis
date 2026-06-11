@@ -1010,3 +1010,136 @@ test('Choose default search results should be more relevant', async () => {
 
   expect(container.querySelectorAll('[role="option"]').length).toBe(2);
 });
+
+test('Renderer:select multi-select clear should output empty array with joinValues:false extractValue:false', async () => {
+  const onSubmit = jest.fn();
+  const {container, findByText, getByText} = await setup(
+    {
+      type: 'select',
+      name: 'select',
+      label: '多选',
+      multiple: true,
+      joinValues: false,
+      extractValue: false,
+      clearable: true,
+      options: [
+        {label: 'A', value: 'a'},
+        {label: 'B', value: 'b'},
+        {label: 'C', value: 'c'}
+      ]
+    },
+    {
+      props: {onSubmit},
+      formOptions: {submitText: 'Submit'}
+    }
+  );
+
+  // 打开下拉并选中两个选项
+  fireEvent.click(container.querySelector('.cxd-Select')!);
+  await wait(300);
+  fireEvent.click(await findByText('A'));
+  await wait(300);
+  fireEvent.click(await findByText('B'));
+  await wait(300);
+
+  // 点击清空按钮
+  const clearBtn = container.querySelector('.cxd-Select-clear');
+  expect(clearBtn).toBeInTheDocument();
+  fireEvent.click(clearBtn!);
+  await wait(300);
+
+  // 提交表单，验证清空后值为空数组
+  fireEvent.click(getByText('Submit'));
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  expect(onSubmit.mock.calls[0][0].select).toEqual([]);
+});
+
+test('Renderer:select multi-select clear should output empty array with joinValues:false extractValue:true', async () => {
+  const onSubmit = jest.fn();
+  const {container, findByText, getByText} = await setup(
+    {
+      type: 'select',
+      name: 'select',
+      label: '多选',
+      multiple: true,
+      joinValues: false,
+      extractValue: true,
+      clearable: true,
+      options: [
+        {label: 'A', value: 'a'},
+        {label: 'B', value: 'b'},
+        {label: 'C', value: 'c'}
+      ]
+    },
+    {
+      props: {onSubmit},
+      formOptions: {submitText: 'Submit'}
+    }
+  );
+
+  // 打开下拉并选中两个选项
+  fireEvent.click(container.querySelector('.cxd-Select')!);
+  await wait(300);
+  fireEvent.click(await findByText('A'));
+  await wait(300);
+  fireEvent.click(await findByText('B'));
+  await wait(300);
+
+  // 点击清空按钮
+  const clearBtn = container.querySelector('.cxd-Select-clear');
+  expect(clearBtn).toBeInTheDocument();
+  fireEvent.click(clearBtn!);
+  await wait(300);
+
+  // 提交表单，验证清空后值为空数组
+  fireEvent.click(getByText('Submit'));
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  expect(onSubmit.mock.calls[0][0].select).toEqual([]);
+});
+
+test('Renderer:select single-select clear should output empty string', async () => {
+  const onSubmit = jest.fn();
+  const {container, findByText, getByText} = await setup(
+    {
+      type: 'select',
+      name: 'select',
+      label: '单选',
+      clearable: true,
+      options: [
+        {label: 'A', value: 'a'},
+        {label: 'B', value: 'b'},
+        {label: 'C', value: 'c'}
+      ]
+    },
+    {
+      props: {onSubmit},
+      formOptions: {submitText: 'Submit'}
+    }
+  );
+
+  // 打开下拉并选中一个选项
+  fireEvent.click(container.querySelector('.cxd-Select')!);
+  await wait(300);
+  fireEvent.click(await findByText('A'));
+  await wait(300);
+
+  // 点击清空按钮
+  const clearBtn = container.querySelector('.cxd-Select-clear');
+  expect(clearBtn).toBeInTheDocument();
+  fireEvent.click(clearBtn!);
+  await wait(300);
+
+  // 提交表单，验证清空后值为空字符串
+  fireEvent.click(getByText('Submit'));
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  expect(onSubmit.mock.calls[0][0].select).toBe('');
+});

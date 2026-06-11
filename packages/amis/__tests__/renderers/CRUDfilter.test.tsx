@@ -319,3 +319,243 @@ test('Picker filter2', async () => {
   expect(b).toBeTruthy();
   expect(b.nodeValue).not.toBe('');
 });
+
+/**
+ * 获取当前表格中显示的 __id 值列表
+ */
+function getDisplayedIds(container: HTMLElement): number[] {
+  const cells = container.querySelectorAll(
+    'tbody tr td:first-child .cxd-PlainField'
+  );
+  return Array.from(cells).map(cell => parseInt(cell.innerHTML, 10));
+}
+
+// jsdom 不支持 scrollIntoView，需要 mock
+beforeAll(() => {
+  Element.prototype.scrollIntoView = jest.fn();
+});
+
+// loadDataOnce + loadDataOnceFetchOnFilter=false: 提交搜索表单应重置页码到第 1 页
+test('loadDataOnce + loadDataOnceFetchOnFilter=false: filter submit resets page to 1', async () => {
+  const mockFetcher = jest.fn().mockImplementation(() => {
+    return Promise.resolve({
+      data: {
+        status: 0,
+        data: {
+          count: 10,
+          rows
+        }
+      }
+    });
+  });
+
+  const {container, getByText} = render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'crud',
+          api: '/api/mock2/sample',
+          syncLocation: false,
+          loadDataOnce: true,
+          loadDataOnceFetchOnFilter: false,
+          perPage: 5,
+          filter: {
+            body: [
+              {
+                type: 'input-text',
+                name: 'engine',
+                label: 'Engine'
+              }
+            ]
+          },
+          columns: [
+            {name: '__id', label: 'ID'},
+            {name: 'engine', label: 'Engine'},
+            {name: 'browser', label: 'Browser'}
+          ]
+        }
+      },
+      {},
+      makeEnv({fetcher: mockFetcher})
+    )
+  );
+
+  // 等待初始加载：10 条数据，perPage=5，第 1 页显示 __id 1-5
+  await waitFor(() => {
+    expect(container.querySelectorAll('tbody tr').length).toBe(5);
+  });
+  expect(getDisplayedIds(container)).toEqual([1, 2, 3, 4, 5]);
+
+  // 翻到第 2 页
+  const nextBtn = container.querySelector('.cxd-Pagination-next')!;
+  fireEvent.click(nextBtn);
+  await wait(300);
+  expect(getDisplayedIds(container)).toEqual([6, 7, 8, 9, 10]);
+
+  // 提交过滤表单：输入 engine=Gecko（匹配 __id 6-10，共 5 条）
+  const engineInput = container.querySelector('input[name="engine"]')!;
+  fireEvent.change(engineInput, {target: {value: 'Gecko'}});
+  const searchBtn = getByText('搜索');
+  fireEvent.click(searchBtn);
+  await wait(300);
+
+  // 应重置到第 1 页并显示过滤结果
+  await waitFor(() => {
+    expect(getDisplayedIds(container)).toEqual([6, 7, 8, 9, 10]);
+  });
+
+  // 不应重新请求 API（仅初始化时请求了 1 次）
+  expect(mockFetcher).toHaveBeenCalledTimes(1);
+});
+
+// loadDataOnce + loadDataOnceFetchOnFilter=false: 清空搜索应重置页码到第 1 页
+test('loadDataOnce + loadDataOnceFetchOnFilter=false: filter reset resets page to 1', async () => {
+  const mockFetcher = jest.fn().mockImplementation(() => {
+    return Promise.resolve({
+      data: {
+        status: 0,
+        data: {
+          count: 10,
+          rows
+        }
+      }
+    });
+  });
+
+  const {container, getByText} = render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'crud',
+          api: '/api/mock2/sample',
+          syncLocation: false,
+          loadDataOnce: true,
+          loadDataOnceFetchOnFilter: false,
+          perPage: 5,
+          filter: {
+            body: [
+              {
+                type: 'input-text',
+                name: 'engine',
+                label: 'Engine'
+              }
+            ],
+            actions: [
+              {type: 'submit', label: '搜索', level: 'primary'},
+              {type: 'reset', label: '重置'}
+            ]
+          },
+          columns: [
+            {name: '__id', label: 'ID'},
+            {name: 'engine', label: 'Engine'},
+            {name: 'browser', label: 'Browser'}
+          ]
+        }
+      },
+      {},
+      makeEnv({fetcher: mockFetcher})
+    )
+  );
+
+  // 等待初始加载
+  await waitFor(() => {
+    expect(container.querySelectorAll('tbody tr').length).toBe(5);
+  });
+  expect(getDisplayedIds(container)).toEqual([1, 2, 3, 4, 5]);
+
+  // 先提交过滤：engine=Gecko（匹配 __id 6-10）
+  const engineInput = container.querySelector('input[name="engine"]')!;
+  fireEvent.change(engineInput, {target: {value: 'Gecko'}});
+  const searchBtn = getByText('搜索');
+  fireEvent.click(searchBtn);
+  await wait(300);
+
+  await waitFor(() => {
+    expect(getDisplayedIds(container)).toEqual([6, 7, 8, 9, 10]);
+  });
+
+  // 点击重置按钮，清空搜索条件
+  const resetBtn = getByText('重置');
+  fireEvent.click(resetBtn);
+  await wait(300);
+
+  // 应重置到第 1 页并显示全量数据
+  await waitFor(() => {
+    expect(getDisplayedIds(container)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  // 不应重新请求 API
+  expect(mockFetcher).toHaveBeenCalledTimes(1);
+});
+
+// loadDataOnce + loadDataOnceFetchOnFilter=false + autoGenerateFilter: 搜索应重置页码
+test('loadDataOnce + loadDataOnceFetchOnFilter=false: autoGenerateFilter submit resets page to 1', async () => {
+  const mockFetcher = jest.fn().mockImplementation(() => {
+    return Promise.resolve({
+      data: {
+        status: 0,
+        data: {
+          count: 10,
+          rows
+        }
+      }
+    });
+  });
+
+  const {container, getByText} = render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'crud',
+          api: '/api/mock2/sample',
+          syncLocation: false,
+          loadDataOnce: true,
+          loadDataOnceFetchOnFilter: false,
+          perPage: 5,
+          autoGenerateFilter: true,
+          columns: [
+            {name: '__id', label: 'ID'},
+            {
+              name: 'engine',
+              label: 'Engine',
+              searchable: true
+            },
+            {name: 'browser', label: 'Browser'}
+          ]
+        }
+      },
+      {},
+      makeEnv({fetcher: mockFetcher})
+    )
+  );
+
+  // 等待初始加载
+  await waitFor(() => {
+    expect(container.querySelectorAll('tbody tr').length).toBe(5);
+  });
+  expect(getDisplayedIds(container)).toEqual([1, 2, 3, 4, 5]);
+
+  // 翻到第 2 页
+  const nextBtn = container.querySelector('.cxd-Pagination-next')!;
+  fireEvent.click(nextBtn);
+  await wait(300);
+  expect(getDisplayedIds(container)).toEqual([6, 7, 8, 9, 10]);
+
+  // 通过 autoGenerateFilter 生成的搜索输入框提交过滤
+  const engineInput = container.querySelector('input[name="engine"]')!;
+  fireEvent.change(engineInput, {target: {value: 'Gecko'}});
+  const searchBtn = getByText('搜索');
+  fireEvent.click(searchBtn);
+  await wait(300);
+
+  // 应重置到第 1 页并显示过滤结果
+  await waitFor(() => {
+    expect(getDisplayedIds(container)).toEqual([6, 7, 8, 9, 10]);
+  });
+
+  // 不应重新请求 API
+  expect(mockFetcher).toHaveBeenCalledTimes(1);
+});

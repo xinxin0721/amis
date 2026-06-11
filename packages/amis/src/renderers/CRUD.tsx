@@ -1219,7 +1219,8 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     store.updateQuery(
       {
         ...resetQuery,
-        ...store.pristineQuery
+        ...store.pristineQuery,
+        [pageField || 'page']: 1
       },
       syncLocation && env && env.updateLocation
         ? (location: any) => env.updateLocation(location)
@@ -2189,11 +2190,15 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       env,
       pageField,
       perPageField,
+      loadDataOnce,
       loadDataOnceFetchOnFilter
     } = this.props;
 
+    const shouldResetPage =
+      resetPage || (loadDataOnce && loadDataOnceFetchOnFilter === false);
+
     store.updateQuery(
-      resetPage
+      shouldResetPage
         ? {
             // 有些交互场景完全不想重置
             [pageField || 'page']: 1,

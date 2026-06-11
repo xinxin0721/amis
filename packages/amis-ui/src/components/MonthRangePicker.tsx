@@ -380,9 +380,9 @@ export class MonthRangePicker extends React.Component<
   clearValue(e: React.MouseEvent<any>) {
     e.preventDefault();
     e.stopPropagation();
-    const {onChange} = this.props;
+    const {onChange, joinValues} = this.props;
 
-    onChange('');
+    onChange(joinValues ? '' : []);
   }
 
   checkStartIsValidDate(currentDate: moment.Moment) {

@@ -1203,3 +1203,371 @@ describe('Renderer: condition-builder with formula', () => {
     expect(selectedValues.join(',')).toEqual('A,C');
   });
 });
+
+test('Renderer:condition-builder required with sub-group containing valid rule', async () => {
+  const onSubmit = jest.fn();
+  const {findByText} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'condition-builder',
+            label: '条件组件',
+            name: 'conditions',
+            required: true,
+            fields: [
+              {
+                label: '年龄',
+                type: 'number',
+                name: 'age'
+              }
+            ],
+            value: {
+              id: 'root',
+              conjunction: 'and',
+              children: [
+                {
+                  id: 'group1',
+                  conjunction: 'and',
+                  children: [
+                    {
+                      id: 'rule1',
+                      left: {type: 'field', field: 'age'},
+                      op: 'greater_than',
+                      right: 18
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).toBeCalledTimes(1);
+  expect(onSubmit.mock.calls[0][0]!.conditions).toMatchObject({
+    conjunction: 'and',
+    children: [
+      {
+        conjunction: 'and',
+        children: [
+          {
+            left: {type: 'field', field: 'age'},
+            op: 'greater_than',
+            right: 18
+          }
+        ]
+      }
+    ]
+  });
+});
+
+test('Renderer:condition-builder required with empty sub-group', async () => {
+  const onSubmit = jest.fn();
+  const {findByText, findByRole} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'condition-builder',
+            label: '条件组件',
+            name: 'conditions',
+            required: true,
+            fields: [
+              {
+                label: '年龄',
+                type: 'number',
+                name: 'age'
+              }
+            ],
+            value: {
+              id: 'root',
+              conjunction: 'and',
+              children: [
+                {
+                  id: 'group1',
+                  conjunction: 'and',
+                  children: []
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).not.toBeCalled();
+  expect(await findByRole('alert')).toBeInTheDocument();
+});
+
+test('Renderer:condition-builder required with is_empty operator (no right value)', async () => {
+  const onSubmit = jest.fn();
+  const {findByText} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'condition-builder',
+            label: '条件组件',
+            name: 'conditions',
+            required: true,
+            fields: [
+              {
+                label: '文本',
+                type: 'text',
+                name: 'text'
+              }
+            ],
+            value: {
+              id: 'root',
+              conjunction: 'and',
+              children: [
+                {
+                  id: 'rule1',
+                  left: {type: 'field', field: 'text'},
+                  op: 'is_empty'
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).toBeCalledTimes(1);
+  expect(onSubmit.mock.calls[0][0]!.conditions).toMatchObject({
+    conjunction: 'and',
+    children: [
+      {
+        left: {type: 'field', field: 'text'},
+        op: 'is_empty'
+      }
+    ]
+  });
+});
+
+test('Renderer:condition-builder required with is_not_empty in sub-group', async () => {
+  const onSubmit = jest.fn();
+  const {findByText} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'condition-builder',
+            label: '条件组件',
+            name: 'conditions',
+            required: true,
+            fields: [
+              {
+                label: '文本',
+                type: 'text',
+                name: 'text'
+              }
+            ],
+            value: {
+              id: 'root',
+              conjunction: 'and',
+              children: [
+                {
+                  id: 'group1',
+                  conjunction: 'or',
+                  children: [
+                    {
+                      id: 'rule1',
+                      left: {type: 'field', field: 'text'},
+                      op: 'is_not_empty'
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).toBeCalledTimes(1);
+});
+
+test('Renderer:condition-builder required with rule missing field', async () => {
+  const onSubmit = jest.fn();
+  const {findByText, findByRole} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'condition-builder',
+            label: '条件组件',
+            name: 'conditions',
+            required: true,
+            fields: [
+              {
+                label: '年龄',
+                type: 'number',
+                name: 'age'
+              }
+            ],
+            value: {
+              id: 'root',
+              conjunction: 'and',
+              children: [
+                {
+                  id: 'rule1',
+                  op: 'equal',
+                  right: 18
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).not.toBeCalled();
+  expect(await findByRole('alert')).toBeInTheDocument();
+});
+
+test('Renderer:condition-builder required with rule missing operator', async () => {
+  const onSubmit = jest.fn();
+  const {findByText, findByRole} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'condition-builder',
+            label: '条件组件',
+            name: 'conditions',
+            required: true,
+            fields: [
+              {
+                label: '年龄',
+                type: 'number',
+                name: 'age'
+              }
+            ],
+            value: {
+              id: 'root',
+              conjunction: 'and',
+              children: [
+                {
+                  id: 'rule1',
+                  left: {type: 'field', field: 'age'},
+                  right: 18
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).not.toBeCalled();
+  expect(await findByRole('alert')).toBeInTheDocument();
+});
+
+test('Renderer:condition-builder required with deeply nested valid rule', async () => {
+  const onSubmit = jest.fn();
+  const {findByText} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'condition-builder',
+            label: '条件组件',
+            name: 'conditions',
+            required: true,
+            fields: [
+              {
+                label: '年龄',
+                type: 'number',
+                name: 'age'
+              }
+            ],
+            value: {
+              id: 'root',
+              conjunction: 'and',
+              children: [
+                {
+                  id: 'group1',
+                  conjunction: 'or',
+                  children: [
+                    {
+                      id: 'group2',
+                      conjunction: 'and',
+                      children: [
+                        {
+                          id: 'rule1',
+                          left: {type: 'field', field: 'age'},
+                          op: 'greater_than',
+                          right: 18
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).toBeCalledTimes(1);
+});

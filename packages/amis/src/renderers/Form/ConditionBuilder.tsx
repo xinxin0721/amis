@@ -159,28 +159,43 @@ export default class ConditionBuilderControl extends React.PureComponent<Conditi
   validate(): any {
     const {value, required, translate: __} = this.props;
     // 校验必填
-    // 只要存在不为空条件即可通过校验
+    // 只要存在不为空条件即可通过校验（递归检查子分组）
     if (required) {
       if (!value || !value.children) {
         return __('Condition.isRequired');
       }
 
-      let isEmpty = true;
-      const allowRightEmpty = ['is_empty', 'is_not_empty'];
-      value?.children?.forEach((item: AMISConditionRule) => {
-        // 如果左侧、操作符为空，必填不通过
-        if (
-          item.op &&
-          (item.right || !!~allowRightEmpty.indexOf(item.op as string))
-        ) {
-          isEmpty = false;
-          return;
-        }
-      });
-      return isEmpty ? __('Condition.isRequired') : null;
+      return this.hasValidRule(value) ? null : __('Condition.isRequired');
     }
 
     return;
+  }
+
+  /**
+   * 递归检查分组下是否存在合法的规则
+   * 合法规则：left（字段）、op（操作符）均不为空，且 right（右值）不为空或操作符为 is_empty / is_not_empty
+   */
+  hasValidRule(group: any): boolean {
+    if (!group || !Array.isArray(group.children) || !group.children.length) {
+      return false;
+    }
+
+    const allowRightEmpty = ['is_empty', 'is_not_empty'];
+
+    return group.children.some((child: any) => {
+      // 子分组：递归检查
+      if (child.conjunction) {
+        return this.hasValidRule(child);
+      }
+
+      // 规则：需要 left（字段）、op（操作符）都存在，且 right（右值）存在或操作符允许右值为空
+      return (
+        !!child.left &&
+        !!child.op &&
+        (child.right != null && child.right !== '' ||
+          !!~allowRightEmpty.indexOf(child.op as string))
+      );
+    });
   }
 
   render() {

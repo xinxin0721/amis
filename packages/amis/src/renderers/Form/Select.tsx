@@ -452,12 +452,12 @@ export default class SelectControl extends React.Component<SelectProps, any> {
   }
 
   doAction(action: ActionObject, data: object, throwErrors: boolean): any {
-    const {resetValue, onChange, formStore, store, name, valueField} =
+    const {resetValue, onChange, formStore, store, name, valueField, multiple, joinValues} =
       this.props;
     const actionType = action?.actionType as string;
 
     if (actionType === 'clear') {
-      onChange?.('');
+      onChange?.(multiple && joinValues === false ? [] : '');
     } else if (actionType === 'reset') {
       const pristineVal =
         getVariable(formStore?.pristine ?? store?.pristine, name) ?? resetValue;

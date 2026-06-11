@@ -1,3 +1,4 @@
+import {filter} from '../utils/tpl';
 import {RendererEvent} from '../utils/renderer-event';
 import {
   RendererAction,
@@ -32,11 +33,17 @@ export class CopyAction implements RendererAction {
       throw new Error('env.copy is required!');
     }
 
-    if (action.args?.content) {
-      event.context.env?.copy?.(action.args.content, {
-        format: action.args?.copyFormat
-      });
+    const content = filter(action.args?.content, event.data, '| raw');
+
+    if (!content) {
+      throw new Error(
+        '[copy] action args.content is empty or rendered to empty'
+      );
     }
+
+    event.context.env.copy(content, {
+      format: action.args?.copyFormat
+    });
   }
 }
 

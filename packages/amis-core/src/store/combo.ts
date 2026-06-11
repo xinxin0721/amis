@@ -111,6 +111,10 @@ export const ComboStore = iRendererStore
         return (self.page - 1) * self.perPage;
       },
 
+      getLastPage(totalCount: number) {
+        return self.perPage > 0 ? Math.max(Math.ceil(totalCount / self.perPage), 1) : 1;
+      },
+
       getRangeByPage(items: Array<any>) {
         if (self.perPage <= 0) {
           return items;

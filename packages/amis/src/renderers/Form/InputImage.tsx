@@ -770,6 +770,7 @@ export default class ImageControl extends React.Component<
   }
 
   handleFileCancel() {
+    this.reuploadIndex = undefined;
     this.setState({
       dropMultiple: this.props.multiple
     });
@@ -1158,15 +1159,13 @@ export default class ImageControl extends React.Component<
   }
 
   cancelCrop() {
-    this.setState(
-      {
-        cropFile: undefined,
-        cropFileName: undefined,
-        locked: false,
-        lockedReason: ''
-      },
-      this.onChange
-    );
+    this.reuploadIndex = undefined;
+    this.setState({
+      cropFile: undefined,
+      cropFileName: undefined,
+      locked: false,
+      lockedReason: ''
+    });
   }
 
   rotatableCrop() {

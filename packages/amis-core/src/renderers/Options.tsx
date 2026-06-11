@@ -542,11 +542,11 @@ export class OptionsControlBase<
   }
 
   doAction(action: ActionObject, data: object, throwErrors: boolean) {
-    const {resetValue, onChange} = this.props;
+    const {resetValue, onChange, multiple, joinValues} = this.props;
     const actionType = action?.actionType as string;
 
     if (actionType === 'clear') {
-      onChange?.('');
+      onChange?.(multiple && joinValues === false ? [] : '');
     } else if (actionType === 'reset') {
       onChange?.(resetValue ?? '');
     }
@@ -592,6 +592,12 @@ export class OptionsControlBase<
         .getSelectedOptions(value)
         .map((selectedOption: Option) => selectedOption[valueField || 'value']);
       onChange?.(multiple ? selectedOptions.concat() : selectedOptions[0]);
+    } else if (
+      multiple &&
+      value === ''
+    ) {
+      // 多选时清空值应为空数组，而非空字符串
+      onChange?.([]);
     }
   }
 
