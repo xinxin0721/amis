@@ -352,6 +352,14 @@ export async function exportExcel(
     );
   }
 
+  // 字符串按逗号拆分为数组，确保后续按列名精确匹配
+  if (typeof exportColumnNames === 'string') {
+    exportColumnNames = exportColumnNames
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
   // 自定义导出列配置
   const hasCustomExportColumns =
     toolbar.exportColumns && Array.isArray(toolbar.exportColumns);
@@ -366,8 +374,11 @@ export async function exportExcel(
   /** 如果非自定义导出列配置，则默认不导出操作列 */
   const filteredColumns = exportColumnNames
     ? columns.filter(column => {
-        const filterColumnsNames = exportColumnNames!;
-        if (column.name && filterColumnsNames.indexOf(column.name) !== -1) {
+        if (
+          column.name &&
+          Array.isArray(exportColumnNames) &&
+          exportColumnNames.includes(column.name)
+        ) {
           return hasCustomExportColumns ? true : column?.type !== 'operation';
         }
         return false;

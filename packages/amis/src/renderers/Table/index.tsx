@@ -503,7 +503,7 @@ export interface TableProps extends RendererProps, SpinnerExtraProps {
 
 export type ExportExcelToolbar = SchemaNode & {
   api?: SchemaApi;
-  columns?: string[];
+  columns?: string[] | string;
   exportColumns?: any[];
   rowSlice?: string;
   filename?: string;
