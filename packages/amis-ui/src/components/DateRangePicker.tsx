@@ -1443,16 +1443,16 @@ export class DateRangePicker extends React.Component<
   clearValue(e: React.MouseEvent<any>) {
     e.preventDefault();
     e.stopPropagation();
-    const {onChange} = this.props;
+    const {onChange, joinValues} = this.props;
     this.setState({startInputValue: '', endInputValue: ''});
-    onChange('');
+    onChange(joinValues === false ? [] : '');
   }
 
   // 清空
   clear() {
-    const {onChange} = this.props;
+    const {onChange, joinValues} = this.props;
     this.setState({startInputValue: '', endInputValue: ''});
-    onChange('');
+    onChange(joinValues === false ? [] : '');
   }
 
   // 重置

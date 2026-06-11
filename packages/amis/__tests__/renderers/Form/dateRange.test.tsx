@@ -327,3 +327,155 @@ test('Renderer:inputDateRange compatible with format & inputFormat', async () =>
   expect(first['start']).toEqual(second['start']);
   expect(first['end']).toEqual(second['end']);
 });
+
+// 9. 清空图标 joinValues: true(默认) 清空后提交值为空字符串
+test('Renderer:dateRange clear icon with joinValues true', async () => {
+  const {container, onSubmit, submitBtn} = await setup([
+    {
+      type: 'input-date-range',
+      name: 'daterange',
+      label: '日期范围',
+      value: 'today,+1days'
+    }
+  ]);
+
+  fireEvent.mouseEnter(container.querySelector('.cxd-DateRangePicker')!);
+  await wait(200);
+  fireEvent.click(container.querySelector('.cxd-DateRangePicker-clear')!);
+  await wait(200);
+
+  fireEvent.click(submitBtn);
+  await wait(200);
+
+  expect(onSubmit).toHaveBeenCalled();
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({daterange: ''});
+});
+
+// 10. 清空图标 joinValues: false 清空后提交值为空数组
+test('Renderer:dateRange clear icon with joinValues false', async () => {
+  const {container, onSubmit, submitBtn} = await setup([
+    {
+      type: 'input-date-range',
+      name: 'daterange',
+      label: '日期范围',
+      value: 'today,+1days',
+      joinValues: false
+    }
+  ]);
+
+  fireEvent.mouseEnter(container.querySelector('.cxd-DateRangePicker')!);
+  await wait(200);
+  fireEvent.click(container.querySelector('.cxd-DateRangePicker-clear')!);
+  await wait(200);
+
+  fireEvent.click(submitBtn);
+  await wait(200);
+
+  expect(onSubmit).toHaveBeenCalled();
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({daterange: []});
+});
+
+// 11. action clear + joinValues: true 清空后提交值为空字符串
+test('Renderer:dateRange action clear with joinValues true', async () => {
+  const onSubmit = jest.fn();
+  const {container, getByText} = render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'form',
+          submitText: 'Submit',
+          api: '/api/mock/saveForm?waitSeconds=1',
+          body: [
+            {
+              type: 'input-date-range',
+              name: 'daterange',
+              id: 'daterange_clear',
+              label: '日期范围',
+              value: 'today,+1days'
+            },
+            {
+              type: 'button',
+              label: 'Clear',
+              onEvent: {
+                click: {
+                  actions: [
+                    {
+                      actionType: 'clear',
+                      componentId: 'daterange_clear'
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {onSubmit},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+  fireEvent.click(getByText('Clear'));
+  await wait(200);
+
+  fireEvent.click(getByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).toHaveBeenCalled();
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({daterange: ''});
+});
+
+// 12. action clear + joinValues: false 清空后提交值为空数组
+test('Renderer:dateRange action clear with joinValues false', async () => {
+  const onSubmit = jest.fn();
+  const {container, getByText} = render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'form',
+          submitText: 'Submit',
+          api: '/api/mock/saveForm?waitSeconds=1',
+          body: [
+            {
+              type: 'input-date-range',
+              name: 'daterange',
+              id: 'daterange_clear',
+              label: '日期范围',
+              value: 'today,+1days',
+              joinValues: false
+            },
+            {
+              type: 'button',
+              label: 'Clear',
+              onEvent: {
+                click: {
+                  actions: [
+                    {
+                      actionType: 'clear',
+                      componentId: 'daterange_clear'
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {onSubmit},
+      makeEnv()
+    )
+  );
+
+  await wait(200);
+  fireEvent.click(getByText('Clear'));
+  await wait(200);
+
+  fireEvent.click(getByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).toHaveBeenCalled();
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({daterange: []});
+});
