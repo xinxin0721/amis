@@ -8,7 +8,8 @@ import {
   resolveVariableAndFilter,
   createObject,
   evalExpression,
-  AMISConditionRule
+  AMISConditionRule,
+  AMISConditionGroupValue
 } from 'amis-core';
 import {
   FormBaseControlSchema,
@@ -165,22 +166,42 @@ export default class ConditionBuilderControl extends React.PureComponent<Conditi
         return __('Condition.isRequired');
       }
 
-      let isEmpty = true;
-      const allowRightEmpty = ['is_empty', 'is_not_empty'];
-      value?.children?.forEach((item: AMISConditionRule) => {
-        // 如果左侧、操作符为空，必填不通过
-        if (
-          item.op &&
-          (item.right || !!~allowRightEmpty.indexOf(item.op as string))
-        ) {
-          isEmpty = false;
-          return;
-        }
-      });
-      return isEmpty ? __('Condition.isRequired') : null;
+      return this.hasValidRule(value.children)
+        ? null
+        : __('Condition.isRequired');
     }
 
     return;
+  }
+
+  /**
+   * 递归检查 children 中是否存在至少一条合法规则
+   */
+  hasValidRule(
+    children: Array<AMISConditionRule | AMISConditionGroupValue>
+  ): boolean {
+    const allowRightEmpty = ['is_empty', 'is_not_empty'];
+    for (const item of children) {
+      // 子分组：递归检查
+      if ('conjunction' in item) {
+        if (
+          item.children &&
+          item.children.length > 0 &&
+          this.hasValidRule(item.children)
+        ) {
+          return true;
+        }
+      } else {
+        // 规则：操作符存在，且右值非空或操作符允许右值为空
+        if (
+          item.op &&
+          (item.right || allowRightEmpty.includes(item.op as string))
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   render() {

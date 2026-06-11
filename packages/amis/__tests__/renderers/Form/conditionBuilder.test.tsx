@@ -1203,3 +1203,247 @@ describe('Renderer: condition-builder with formula', () => {
     expect(selectedValues.join(',')).toEqual('A,C');
   });
 });
+
+describe('Renderer: condition-builder required validate', () => {
+  const requiredSchema = (data?: any) => ({
+    type: 'form',
+    submitText: 'Submit',
+    ...(data ? {data} : {}),
+    body: [
+      {
+        type: 'condition-builder',
+        label: '条件组件',
+        name: 'conditions',
+        required: true,
+        fields: [
+          {label: '年龄', type: 'number', name: 'age'},
+          {label: '文本', type: 'text', name: 'text'}
+        ]
+      }
+    ]
+  });
+
+  test('should fail when value is empty', async () => {
+    const onSubmit = jest.fn();
+    const {findByText} = render(
+      amisRender(requiredSchema(), {onSubmit}, makeEnv({}))
+    );
+    fireEvent.click(await findByText('Submit'));
+    await wait(200);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('should pass with a valid direct rule', async () => {
+    const onSubmit = jest.fn();
+    const {findByText} = render(
+      amisRender(
+        requiredSchema({
+          conditions: {
+            id: 'root',
+            conjunction: 'and',
+            children: [
+              {
+                id: 'r1',
+                left: {type: 'field', field: 'age'},
+                op: 'greater',
+                right: 18
+              }
+            ]
+          }
+        }),
+        {onSubmit},
+        makeEnv({})
+      )
+    );
+    fireEvent.click(await findByText('Submit'));
+    await wait(200);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  test('should pass when sub-group contains a valid rule', async () => {
+    const onSubmit = jest.fn();
+    const {findByText} = render(
+      amisRender(
+        requiredSchema({
+          conditions: {
+            id: 'root',
+            conjunction: 'and',
+            children: [
+              {
+                id: 'g1',
+                conjunction: 'and',
+                children: [
+                  {
+                    id: 'r1',
+                    left: {type: 'field', field: 'age'},
+                    op: 'greater',
+                    right: 18
+                  }
+                ]
+              }
+            ]
+          }
+        }),
+        {onSubmit},
+        makeEnv({})
+      )
+    );
+    fireEvent.click(await findByText('Submit'));
+    await wait(200);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  test('should pass when deeply nested sub-group contains a valid rule', async () => {
+    const onSubmit = jest.fn();
+    const {findByText} = render(
+      amisRender(
+        requiredSchema({
+          conditions: {
+            id: 'root',
+            conjunction: 'and',
+            children: [
+              {
+                id: 'g1',
+                conjunction: 'or',
+                children: [
+                  {
+                    id: 'g2',
+                    conjunction: 'and',
+                    children: [
+                      {
+                        id: 'r1',
+                        left: {type: 'field', field: 'text'},
+                        op: 'equal',
+                        right: 'hello'
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }),
+        {onSubmit},
+        makeEnv({})
+      )
+    );
+    fireEvent.click(await findByText('Submit'));
+    await wait(200);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  test('should fail when sub-group is empty', async () => {
+    const onSubmit = jest.fn();
+    const {findByText} = render(
+      amisRender(
+        requiredSchema({
+          conditions: {
+            id: 'root',
+            conjunction: 'and',
+            children: [
+              {
+                id: 'g1',
+                conjunction: 'and',
+                children: []
+              }
+            ]
+          }
+        }),
+        {onSubmit},
+        makeEnv({})
+      )
+    );
+    fireEvent.click(await findByText('Submit'));
+    await wait(200);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('should fail when rule has no op', async () => {
+    const onSubmit = jest.fn();
+    const {findByText} = render(
+      amisRender(
+        requiredSchema({
+          conditions: {
+            id: 'root',
+            conjunction: 'and',
+            children: [
+              {
+                id: 'g1',
+                conjunction: 'and',
+                children: [
+                  {
+                    id: 'r1',
+                    left: {type: 'field', field: 'age'}
+                  }
+                ]
+              }
+            ]
+          }
+        }),
+        {onSubmit},
+        makeEnv({})
+      )
+    );
+    fireEvent.click(await findByText('Submit'));
+    await wait(200);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('should pass with is_empty op and no right value', async () => {
+    const onSubmit = jest.fn();
+    const {findByText} = render(
+      amisRender(
+        requiredSchema({
+          conditions: {
+            id: 'root',
+            conjunction: 'and',
+            children: [
+              {
+                id: 'g1',
+                conjunction: 'and',
+                children: [
+                  {
+                    id: 'r1',
+                    left: {type: 'field', field: 'text'},
+                    op: 'is_empty'
+                  }
+                ]
+              }
+            ]
+          }
+        }),
+        {onSubmit},
+        makeEnv({})
+      )
+    );
+    fireEvent.click(await findByText('Submit'));
+    await wait(200);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  test('should pass with is_not_empty op and no right value', async () => {
+    const onSubmit = jest.fn();
+    const {findByText} = render(
+      amisRender(
+        requiredSchema({
+          conditions: {
+            id: 'root',
+            conjunction: 'and',
+            children: [
+              {
+                id: 'r1',
+                left: {type: 'field', field: 'text'},
+                op: 'is_not_empty'
+              }
+            ]
+          }
+        }),
+        {onSubmit},
+        makeEnv({})
+      )
+    );
+    fireEvent.click(await findByText('Submit'));
+    await wait(200);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+});
