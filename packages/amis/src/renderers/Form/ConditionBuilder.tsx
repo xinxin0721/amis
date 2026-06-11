@@ -8,7 +8,8 @@ import {
   resolveVariableAndFilter,
   createObject,
   evalExpression,
-  AMISConditionRule
+  AMISConditionRule,
+  AMISConditionGroupValue
 } from 'amis-core';
 import {
   FormBaseControlSchema,
@@ -156,28 +157,44 @@ export default class ConditionBuilderControl extends React.PureComponent<Conditi
     return;
   }
 
+  /**
+   * 递归检查分组中是否存在合法规则
+   * - 规则（叶子节点）：必须有 left、op，且 right 非空或 op 为 is_empty/is_not_empty
+   * - 分组（嵌套节点）：递归检查其 children，存在至少一条合法规则即通过
+   */
+  hasValidRule(children?: Array<AMISConditionRule | AMISConditionGroupValue>): boolean {
+    const allowRightEmpty = ['is_empty', 'is_not_empty'];
+    if (!children || children.length === 0) {
+      return false;
+    }
+    return children.some((item: AMISConditionRule | AMISConditionGroupValue) => {
+      // 嵌套分组：递归检查
+      if ('conjunction' in item) {
+        return this.hasValidRule((item as AMISConditionGroupValue).children);
+      }
+      const rule = item as AMISConditionRule;
+      // 规则：需要 left、op 都存在，且 right 有值或操作符允许右值为空
+      return (
+        rule.left &&
+        rule.op &&
+        (rule.right || !!~allowRightEmpty.indexOf(rule.op as string))
+      );
+    });
+  }
+
   validate(): any {
     const {value, required, translate: __} = this.props;
     // 校验必填
-    // 只要存在不为空条件即可通过校验
+    // 递归检查分组下的规则：存在合法规则就通过
+    // is_empty/is_not_empty 允许右值为空；空分组和缺少字段/操作符的规则继续返回必填错误
     if (required) {
       if (!value || !value.children) {
         return __('Condition.isRequired');
       }
 
-      let isEmpty = true;
-      const allowRightEmpty = ['is_empty', 'is_not_empty'];
-      value?.children?.forEach((item: AMISConditionRule) => {
-        // 如果左侧、操作符为空，必填不通过
-        if (
-          item.op &&
-          (item.right || !!~allowRightEmpty.indexOf(item.op as string))
-        ) {
-          isEmpty = false;
-          return;
-        }
-      });
-      return isEmpty ? __('Condition.isRequired') : null;
+      return this.hasValidRule(value.children)
+        ? null
+        : __('Condition.isRequired');
     }
 
     return;

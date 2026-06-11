@@ -1203,3 +1203,265 @@ describe('Renderer: condition-builder with formula', () => {
     expect(selectedValues.join(',')).toEqual('A,C');
   });
 });
+
+// ============ 必填校验测试 ============
+
+const requiredTestFields = [
+  {label: '文本', type: 'text', name: 'text'},
+  {label: '数字', type: 'number', name: 'number'}
+];
+
+function makeRequiredSchema(value?: any) {
+  return {
+    type: 'page',
+    body: {
+      type: 'form',
+      submitText: 'Submit',
+      body: [
+        {
+          type: 'condition-builder',
+          label: '条件组件',
+          name: 'conditions',
+          required: true,
+          fields: requiredTestFields,
+          value
+        }
+      ]
+    }
+  };
+}
+
+test('Renderer:condition-builder required: empty value should fail', async () => {
+  const onSubmit = jest.fn();
+  const {findByText} = render(
+    amisRender(makeRequiredSchema(), {onSubmit}, makeEnv({}))
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(300);
+
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('Renderer:condition-builder required: top-level valid rule should pass', async () => {
+  const onSubmit = jest.fn();
+  const value = {
+    id: 'root',
+    conjunction: 'and',
+    children: [
+      {
+        id: 'rule1',
+        left: {type: 'field', field: 'number'},
+        op: 'greater',
+        right: 18
+      }
+    ]
+  };
+  const {findByText} = render(
+    amisRender(makeRequiredSchema(value), {onSubmit}, makeEnv({}))
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(300);
+
+  expect(onSubmit).toHaveBeenCalled();
+});
+
+test('Renderer:condition-builder required: nested group with valid rule should pass', async () => {
+  const onSubmit = jest.fn();
+  const value = {
+    id: 'root',
+    conjunction: 'and',
+    children: [
+      {
+        id: 'group1',
+        conjunction: 'and',
+        children: [
+          {
+            id: 'rule1',
+            left: {type: 'field', field: 'number'},
+            op: 'greater',
+            right: 18
+          }
+        ]
+      }
+    ]
+  };
+  const {findByText} = render(
+    amisRender(makeRequiredSchema(value), {onSubmit}, makeEnv({}))
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(300);
+
+  expect(onSubmit).toHaveBeenCalled();
+});
+
+test('Renderer:condition-builder required: nested group with incomplete rule (missing left) should fail', async () => {
+  const onSubmit = jest.fn();
+  const value = {
+    id: 'root',
+    conjunction: 'and',
+    children: [
+      {
+        id: 'group1',
+        conjunction: 'and',
+        children: [
+          {
+            id: 'rule1',
+            op: 'greater',
+            right: 18
+          }
+        ]
+      }
+    ]
+  };
+  const {findByText} = render(
+    amisRender(makeRequiredSchema(value), {onSubmit}, makeEnv({}))
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(300);
+
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('Renderer:condition-builder required: nested group with incomplete rule (missing op) should fail', async () => {
+  const onSubmit = jest.fn();
+  const value = {
+    id: 'root',
+    conjunction: 'and',
+    children: [
+      {
+        id: 'group1',
+        conjunction: 'and',
+        children: [
+          {
+            id: 'rule1',
+            left: {type: 'field', field: 'number'},
+            right: 18
+          }
+        ]
+      }
+    ]
+  };
+  const {findByText} = render(
+    amisRender(makeRequiredSchema(value), {onSubmit}, makeEnv({}))
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(300);
+
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('Renderer:condition-builder required: is_empty operator without right should pass', async () => {
+  const onSubmit = jest.fn();
+  const value = {
+    id: 'root',
+    conjunction: 'and',
+    children: [
+      {
+        id: 'rule1',
+        left: {type: 'field', field: 'text'},
+        op: 'is_empty'
+      }
+    ]
+  };
+  const {findByText} = render(
+    amisRender(makeRequiredSchema(value), {onSubmit}, makeEnv({}))
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(300);
+
+  expect(onSubmit).toHaveBeenCalled();
+});
+
+test('Renderer:condition-builder required: is_not_empty in nested group without right should pass', async () => {
+  const onSubmit = jest.fn();
+  const value = {
+    id: 'root',
+    conjunction: 'and',
+    children: [
+      {
+        id: 'group1',
+        conjunction: 'or',
+        children: [
+          {
+            id: 'rule1',
+            left: {type: 'field', field: 'text'},
+            op: 'is_not_empty'
+          }
+        ]
+      }
+    ]
+  };
+  const {findByText} = render(
+    amisRender(makeRequiredSchema(value), {onSubmit}, makeEnv({}))
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(300);
+
+  expect(onSubmit).toHaveBeenCalled();
+});
+
+test('Renderer:condition-builder required: empty nested group should fail', async () => {
+  const onSubmit = jest.fn();
+  const value = {
+    id: 'root',
+    conjunction: 'and',
+    children: [
+      {
+        id: 'group1',
+        conjunction: 'and',
+        children: []
+      }
+    ]
+  };
+  const {findByText} = render(
+    amisRender(makeRequiredSchema(value), {onSubmit}, makeEnv({}))
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(300);
+
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('Renderer:condition-builder required: deeply nested group with valid rule should pass', async () => {
+  const onSubmit = jest.fn();
+  const value = {
+    id: 'root',
+    conjunction: 'and',
+    children: [
+      {
+        id: 'group1',
+        conjunction: 'and',
+        children: [
+          {
+            id: 'group2',
+            conjunction: 'or',
+            children: [
+              {
+                id: 'rule1',
+                left: {type: 'field', field: 'number'},
+                op: 'equal',
+                right: 42
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+  const {findByText} = render(
+    amisRender(makeRequiredSchema(value), {onSubmit}, makeEnv({}))
+  );
+
+  fireEvent.click(await findByText('Submit'));
+  await wait(300);
+
+  expect(onSubmit).toHaveBeenCalled();
+});
