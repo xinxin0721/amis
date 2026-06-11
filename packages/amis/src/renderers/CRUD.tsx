@@ -6,6 +6,7 @@ import partition from 'lodash/partition';
 import {
   Renderer,
   RendererProps,
+  autobind,
   createObjectFromChain,
   filterTarget,
   mapTree,
@@ -35,7 +36,6 @@ import {CRUDStore, ICRUDStore, getMatchedEventTargets} from 'amis-core';
 import {
   createObject,
   extendObject,
-  anyChanged,
   isObjectShallowModified,
   isVisible,
   getPropValue,
@@ -56,7 +56,6 @@ import {evalExpression, filter} from 'amis-core';
 import {isEffectiveApi, isApiOutdated, str2function} from 'amis-core';
 import omit from 'lodash/omit';
 import find from 'lodash/find';
-import findIndex from 'lodash/findIndex';
 import {Html} from 'amis-ui';
 import {Icon, confirm} from 'amis-ui';
 import {
@@ -698,32 +697,6 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
   constructor(props: T) {
     super(props);
 
-    this.controlRef = this.controlRef.bind(this);
-    this.handleFilterReset = this.handleFilterReset.bind(this);
-    this.handleFilterSubmit = this.handleFilterSubmit.bind(this);
-    this.handleFilterInit = this.handleFilterInit.bind(this);
-    this.handleAction = this.handleAction.bind(this);
-    this.dispatchEvent = this.dispatchEvent.bind(this);
-    this.handleBulkAction = this.handleBulkAction.bind(this);
-    this.handleChangePage = this.handleChangePage.bind(this);
-    this.handleBulkGo = this.handleBulkGo.bind(this);
-    this.handleDialogConfirm = this.handleDialogConfirm.bind(this);
-    this.handleDialogClose = this.handleDialogClose.bind(this);
-    this.handleItemChange = this.handleItemChange.bind(this);
-    this.handleSave = this.handleSave.bind(this);
-    this.handleSaveOrder = this.handleSaveOrder.bind(this);
-    this.handleSelect = this.handleSelect.bind(this);
-    this.handleChildPopOverOpen = this.handleChildPopOverOpen.bind(this);
-    this.handleChildPopOverClose = this.handleChildPopOverClose.bind(this);
-    this.search = this.search.bind(this);
-    this.silentSearch = this.silentSearch.bind(this);
-    this.handleQuery = this.handleQuery.bind(this);
-    this.renderHeaderToolbar = this.renderHeaderToolbar.bind(this);
-    this.renderFooterToolbar = this.renderFooterToolbar.bind(this);
-    this.clearSelection = this.clearSelection.bind(this);
-    this.filterItemIndex = this.filterItemIndex.bind(this);
-    this.handleItemAction = this.handleItemAction.bind(this);
-
     const {
       location,
       store,
@@ -799,18 +772,6 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     const props = this.props;
     const store = prevProps.store;
 
-    if (
-      anyChanged(
-        ['toolbar', 'headerToolbar', 'footerToolbar', 'bulkActions'],
-        prevProps,
-        props
-      )
-    ) {
-      // 来点参数变化。
-      this.renderHeaderToolbar = this.renderHeaderToolbar.bind(this);
-      this.renderFooterToolbar = this.renderFooterToolbar.bind(this);
-    }
-
     let val: any;
     if (
       this.props.pickerMode &&
@@ -831,28 +792,37 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       );
     }
 
-    let dataInvalid = false;
+    if (this.checkDataInvalid(prevProps, props)) {
+      this.search();
+    }
+  }
 
+  /**
+   * 检测数据是否失效，需要重新拉取。
+   * 依次检查：地址栏变化、API 过期、source 变量变化。
+   */
+  private checkDataInvalid(prevProps: CRUDProps, props: CRUDProps): boolean {
+    const store = prevProps.store;
+
+    // 1. 地址栏同步：URL 变了且 query 不同则需重新拉数据
     if (
       prevProps.syncLocation &&
       prevProps.location &&
       prevProps.location.search !== props.location.search
     ) {
-      // 同步地址栏，那么直接检测 query 是否变了，变了就重新拉数据
       store.updateQuery(
         parseQuery(props.location, this.getParseQueryOptions(props)),
         undefined,
         props.pageField,
         props.perPageField
       );
-      dataInvalid = !!(
+      return !!(
         props.api && isObjectShallowModified(store.query, this.lastQuery, false)
       );
     }
 
-    if (dataInvalid) {
-      // 要同步数据
-    } else if (
+    // 2. API 过期：api 配置或数据上下文变了
+    if (
       prevProps.api &&
       props.api &&
       isApiOutdated(
@@ -868,8 +838,11 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
         })
       )
     ) {
-      dataInvalid = true;
-    } else if (
+      return true;
+    }
+
+    // 3. source 变量模式：外部数据源发生了变化
+    if (
       !props.api &&
       isPureVariable(props.source) &&
       props.data !== prevProps.data
@@ -882,17 +855,18 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
           totalField: props.totalField
         });
 
-        if (this.props.pickerMode && (val = getPropValue(this.props))) {
-          this.syncSelectedFromPicker(val);
+        if (this.props.pickerMode) {
+          const val = getPropValue(this.props);
+          if (val) {
+            this.syncSelectedFromPicker(val);
+          }
         }
 
         this.lastData = next;
       }
     }
 
-    if (dataInvalid) {
-      this.search();
-    }
+    return false;
   }
 
   componentWillUnmount() {
@@ -925,6 +899,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     return overlay;
   }
 
+  @autobind
   controlRef(control: any) {
     // 因为 control 有可能被 n 层 hoc 包裹。
     while (control && control.getWrappedInstance) {
@@ -934,6 +909,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     this.control = control;
   }
 
+  @autobind
   handleAction(
     e: React.UIEvent<any> | undefined,
     action: ActionObject,
@@ -982,49 +958,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
         );
       });
     } else if (action.actionType === 'ajax') {
-      store.setCurrentAction(action, this.props.resolveDefinitions);
-      const data = ctx;
-
-      // 由于 ajax 一段时间后再弹出，肯定被浏览器给阻止掉的，所以提前弹。
-      const redirect = action.redirect && filter(action.redirect, data);
-      redirect && action.blank && env.jumpTo(redirect, action, data);
-
-      // 如果 api 无效，或者不满足发送条件，则直接返回
-      if (!isEffectiveApi(action.api, data)) {
-        return;
-      }
-
-      return store
-        .saveRemote(action.api!, data, {
-          successMessage:
-            (action.messages && action.messages.success) ||
-            (messages && messages.saveSuccess),
-          errorMessage:
-            (action.messages && action.messages.failed) ||
-            (messages && messages.saveFailed)
-        })
-        .then(async (payload: object) => {
-          const data = createObject(ctx, payload);
-
-          if (action.feedback && isVisible(action.feedback, data)) {
-            await this.openFeedback(action.feedback, data);
-            stopAutoRefreshWhenModalIsOpen && clearTimeout(this.timer);
-          }
-
-          const redirect = action.redirect && filter(action.redirect, data);
-          redirect && !action.blank && env.jumpTo(redirect, action, data);
-          action.reload
-            ? this.reloadTarget(filterTarget(action.reload, data), data)
-            : redirect
-            ? null
-            : this.search(undefined, undefined, true, true);
-          action.close && this.closeTarget(action.close);
-        })
-        .catch(e => {
-          if (throwErrors || action.countDown) {
-            throw e;
-          }
-        });
+      return this.handleAjaxAction(action, ctx, throwErrors);
     } else if (action.actionType === 'reload' && !action.target) {
       this.reload();
     } else if (
@@ -1047,6 +981,61 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     }
   }
 
+  /**
+   * 处理 ajax 类型的行操作：发送请求，根据返回结果执行跳转、刷新或关闭。
+   */
+  private handleAjaxAction(
+    action: ActionObject,
+    ctx: object,
+    throwErrors: boolean
+  ) {
+    const {store, messages, env, stopAutoRefreshWhenModalIsOpen} = this.props;
+    store.setCurrentAction(action, this.props.resolveDefinitions);
+    const data = ctx;
+
+    // 由于 ajax 一段时间后再弹出，肯定被浏览器给阻止掉的，所以提前弹。
+    const earlyRedirect = action.redirect && filter(action.redirect, data);
+    earlyRedirect && action.blank && env.jumpTo(earlyRedirect, action, data);
+
+    // 如果 api 无效，或者不满足发送条件，则直接返回
+    if (!isEffectiveApi(action.api, data)) {
+      return;
+    }
+
+    return store
+      .saveRemote(action.api!, data, {
+        successMessage:
+          (action.messages && action.messages.success) ||
+          (messages && messages.saveSuccess),
+        errorMessage:
+          (action.messages && action.messages.failed) ||
+          (messages && messages.saveFailed)
+      })
+      .then(async (payload: object) => {
+        const data = createObject(ctx, payload);
+
+        if (action.feedback && isVisible(action.feedback, data)) {
+          await this.openFeedback(action.feedback, data);
+          stopAutoRefreshWhenModalIsOpen && clearTimeout(this.timer);
+        }
+
+        const redirect = action.redirect && filter(action.redirect, data);
+        redirect && !action.blank && env.jumpTo(redirect, action, data);
+        action.reload
+          ? this.reloadTarget(filterTarget(action.reload, data), data)
+          : redirect
+          ? null
+          : this.search(undefined, undefined, true, true);
+        action.close && this.closeTarget(action.close);
+      })
+      .catch(e => {
+        if (throwErrors || action.countDown) {
+          throw e;
+        }
+      });
+  }
+
+  @autobind
   handleBulkAction(
     selectedItems: Array<any>,
     unSelectedItems: Array<any>,
@@ -1152,10 +1141,12 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     }
   }
 
+  @autobind
   handleItemAction(e: any, action: ActionObject, ctx: any) {
     return this.doAction(action, ctx);
   }
 
+  @autobind
   handleFilterInit(values: object) {
     const {
       defaultParams,
@@ -1211,24 +1202,27 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     }
   }
 
+  @autobind
   handleFilterReset(values: object, action: any) {
-    const {store, syncLocation, env, pageField, perPageField} = this.props;
+    const {
+      store,
+      pageField,
+      perPageField,
+      loadDataOnceFetchOnFilter
+    } = this.props;
 
     const resetQuery: any = {};
     Object.keys(values).forEach(key => (resetQuery[key] = ''));
-    store.updateQuery(
+    this.updateQueryAndLocation(
       {
         ...resetQuery,
-        ...store.pristineQuery
+        ...store.pristineQuery,
+        // 前端过滤模式下重置时，保留 perPage 和排序参数，page 回到 1
+        [pageField || 'page']: 1,
+        [perPageField || 'perPage']: store.perPage
       },
-      syncLocation && env && env.updateLocation
-        ? (location: any) => env.updateLocation(location)
-        : undefined,
-      pageField,
-      perPageField,
-      true
+      {replace: true}
     );
-    this.lastQuery = store.query;
 
     // 对于带 submit 的 reset(包括 actionType 为 reset-and-submit clear-and-submit 和 form 的 resetAfterSubmit 属性)
     // 不执行 search，否则会多次触发接口请求
@@ -1241,9 +1235,15 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       return;
     }
 
-    this.search();
+    this.search(
+      undefined,
+      undefined,
+      undefined,
+      loadDataOnceFetchOnFilter !== false
+    );
   }
 
+  @autobind
   handleFilterSubmit(
     values: Record<string, any>,
     jumpToFirstPage: boolean = true,
@@ -1254,9 +1254,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     const {
       store,
       syncLocation,
-      env,
       pageField,
-      perPageField,
       loadDataOnceFetchOnFilter,
       parsePrimitiveQuery
     } = this.props;
@@ -1276,18 +1274,13 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       values = parsePrimitiveQueryString(values, parseQueryOptions);
     }
 
-    store.updateQuery(
+    this.updateQueryAndLocation(
       {
         ...values,
         [pageField || 'page']: jumpToFirstPage ? 1 : store.page
       },
-      syncLocation && env && env.updateLocation
-        ? (location: any) => env.updateLocation(location, replaceLocation)
-        : undefined,
-      pageField,
-      perPageField
+      {replaceLocation}
     );
-    this.lastQuery = store.query;
 
     search &&
       this.search(
@@ -1299,6 +1292,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       );
   }
 
+  @autobind
   handleBulkGo(
     selectedItems: Array<any>,
     unSelectedItems: Array<any>,
@@ -1334,6 +1328,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     );
   }
 
+  @autobind
   handleDialogConfirm(
     values: object[],
     action: ActionObject,
@@ -1432,6 +1427,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     redirect && env.jumpTo(redirect, dialogAction, ctx);
   }
 
+  @autobind
   handleDialogClose(confirmed = false) {
     const {store, stopAutoRefreshWhenModalIsOpen, silentPolling, interval} =
       this.props;
@@ -1441,6 +1437,110 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       this.timer = setTimeout(
         silentPolling ? this.silentSearch : this.search,
         Math.max(interval, 1000)
+      );
+    }
+  }
+
+  /**
+   * 更新查询参数并同步地址栏（如果开启了 syncLocation）。
+   * 统一封装 store.updateQuery + this.lastQuery 赋值，减少各方法的重复代码。
+   */
+  updateQueryAndLocation(
+    values: Record<string, any>,
+    options: {
+      replace?: boolean;
+      replaceLocation?: boolean;
+      syncLocationOverride?: boolean;
+    } = {}
+  ) {
+    const {store, syncLocation, env, pageField, perPageField} = this.props;
+    const {replace, replaceLocation, syncLocationOverride} = options;
+
+    const shouldSync = syncLocationOverride ?? syncLocation;
+    const locationUpdater =
+      shouldSync && env?.updateLocation
+        ? replaceLocation !== undefined
+          ? (location: any) => env.updateLocation(location, replaceLocation)
+          : env.updateLocation
+        : undefined;
+
+    store.updateQuery(values, locationUpdater, pageField, perPageField, replace);
+    this.lastQuery = store.query;
+  }
+
+  /**
+   * 发送保存请求，成功后触发事件并按配置刷新列表。
+   * 统一封装 saveRemote → dispatchEvent → reload/search 模式，
+   * handleSave（批量/单条）和 handleSaveOrder 共用。
+   */
+  async saveAndReload(params: {
+    api: any;
+    data: any;
+    successMessage?: string;
+    errorMessage?: string;
+    successEvent?: string;
+    failEvent?: string;
+    reload?: string;
+    resetPage?: boolean;
+    resetControlOnFail?: boolean;
+    failEventExtraData?: Record<string, any>;
+    quickEditOptions?: AMISQuickEditObject;
+  }) {
+    const {store, dispatchEvent} = this.props;
+    const {
+      api,
+      data,
+      successMessage,
+      errorMessage,
+      successEvent,
+      failEvent,
+      reload,
+      resetPage,
+      resetControlOnFail,
+      failEventExtraData,
+      quickEditOptions
+    } = params;
+
+    try {
+      const result = await store.saveRemote(api, data, {
+        successMessage,
+        errorMessage
+      });
+
+      // 请求被 cancel 时 result 为空
+      if (!result) {
+        return;
+      }
+
+      if (successEvent) {
+        const event = await dispatchEvent?.(
+          successEvent,
+          extendObject(data, {result})
+        );
+        if (event?.prevented) {
+          return;
+        }
+      }
+
+      const finalReload = quickEditOptions?.reload ?? reload;
+      return finalReload
+        ? this.reloadTarget(filterTarget(finalReload, data), data)
+        : this.search(
+            resetPage ? {[this.props.pageField || 'page']: 1} : undefined,
+            undefined,
+            true,
+            true
+          );
+    } catch (err) {
+      if (resetControlOnFail && this.control?.reset) {
+        this.control.reset();
+      }
+
+      await dispatchEvent?.(
+        failEvent!,
+        failEventExtraData
+          ? failEventExtraData
+          : createObject(this.props.data, {error: err})
       );
     }
   }
@@ -1467,6 +1567,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     });
   }
 
+  @autobind
   async search(
     values?: any,
     silent?: boolean,
@@ -1485,10 +1586,8 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       stopAutoRefreshWhen,
       stopAutoRefreshWhenModalIsOpen,
       silentPolling,
-      syncLocation,
       syncResponse2Query,
       pickerMode,
-      env,
       loadDataOnce,
       loadDataOnceFetchOnFilter,
       source,
@@ -1509,16 +1608,11 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     }
 
     clearTimeout(this.timer);
-    values &&
-      store.updateQuery(
-        values,
-        !loadDataMode && syncLocation && env && env.updateLocation
-          ? env.updateLocation
-          : undefined,
-        pageField,
-        perPageField
-      );
-    this.lastQuery = store.query;
+    if (values) {
+      this.updateQueryAndLocation(values, {
+        syncLocationOverride: !loadDataMode && this.props.syncLocation
+      });
+    }
     const data = createObject(store.data, store.query);
     const matchFunc =
       this.props?.matchFunc && typeof this.props.matchFunc === 'string'
@@ -1651,13 +1745,19 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       this.syncSelectedFromPicker(val);
     }
 
+    if (!isAlive(store)) {
+      return;
+    }
+
     return store.data;
   }
 
+  @autobind
   silentSearch(values?: object, clearSelection?: boolean, forceReload = false) {
     return this.search(values, true, clearSelection, forceReload);
   }
 
+  @autobind
   async handleChangePage(
     page: number,
     perPage?: number,
@@ -1665,8 +1765,6 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
   ) {
     const {
       store,
-      syncLocation,
-      env,
       pageField,
       perPageField,
       pageDirectionField,
@@ -1695,12 +1793,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       query[perPageField || 'perPage'] = perPage;
     }
 
-    store.updateQuery(
-      query,
-      syncLocation && env?.updateLocation ? env.updateLocation : undefined,
-      pageField,
-      perPageField
-    );
+    this.updateQueryAndLocation(query);
 
     this.search(undefined, undefined, undefined);
 
@@ -1739,6 +1832,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     this.props.store.setSelectedItems(selectedItems);
   }
 
+  @autobind
   handleItemChange(item: object, diff: object, index: string | number) {
     const {store} = this.props;
 
@@ -1748,6 +1842,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     store.replaceItems(items);
   }
 
+  @autobind
   handleSave(
     rows: Array<object> | object,
     diff: Array<object> | object,
@@ -1763,8 +1858,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       primaryField,
       env,
       messages,
-      reload,
-      dispatchEvent
+      reload
     } = this.props;
 
     if (Array.isArray(rows)) {
@@ -1790,41 +1884,16 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
         data.unModifiedItems = unModifiedItems;
       }
 
-      return store
-        .saveRemote(quickSaveApi, data, {
-          successMessage: messages && messages.saveFailed,
-          errorMessage: messages && messages.saveSuccess
-        })
-        .then(async result => {
-          // 如果请求 cancel 了，会来到这里
-          if (!result) {
-            return;
-          }
-
-          const event = await dispatchEvent?.(
-            'quickSaveSucc',
-            extendObject(data, {
-              result: result
-            })
-          );
-
-          if (event?.prevented) {
-            return;
-          }
-
-          const finalReload = options?.reload ?? reload;
-          return finalReload
-            ? this.reloadTarget(filterTarget(finalReload, data), data)
-            : this.search(undefined, undefined, true, true);
-        })
-        .catch(async err => {
-          await dispatchEvent?.(
-            'quickSaveFail',
-            createObject(this.props.data, {
-              error: err
-            })
-          );
-        });
+      return this.saveAndReload({
+        api: quickSaveApi,
+        data,
+        successMessage: messages && messages.saveFailed,
+        errorMessage: messages && messages.saveSuccess,
+        successEvent: 'quickSaveSucc',
+        failEvent: 'quickSaveFail',
+        reload,
+        quickEditOptions: options
+      });
     } else {
       const api = getQuickEditApi(options?.saveImmediately, quickSaveItemApi);
 
@@ -1840,42 +1909,19 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       });
 
       const sendData = createObject(data, rows);
-      return store
-        .saveRemote(api, sendData)
-        .then(async (result: any) => {
-          // 如果请求 cancel 了，会来到这里
-          if (!result) {
-            return;
-          }
-          const event = await dispatchEvent?.(
-            'quickSaveItemSucc',
-            extendObject(data, {
-              result: result
-            })
-          );
-
-          if (event?.prevented) {
-            return;
-          }
-
-          const finalReload = options?.reload ?? reload;
-          return finalReload
-            ? this.reloadTarget(filterTarget(finalReload, data), data)
-            : this.search(undefined, undefined, true, true);
-        })
-        .catch(async err => {
-          options?.resetOnFailed && this.control.reset();
-
-          await dispatchEvent?.(
-            'quickSaveItemFail',
-            createObject(this.props.data, {
-              error: err
-            })
-          );
-        });
+      return this.saveAndReload({
+        api,
+        data: sendData,
+        successEvent: 'quickSaveItemSucc',
+        failEvent: 'quickSaveItemFail',
+        reload,
+        resetControlOnFail: options?.resetOnFailed,
+        quickEditOptions: options
+      });
     }
   }
 
+  @autobind
   handleSaveOrder(moved: Array<object>, rows: Array<object>) {
     const {
       store,
@@ -2019,6 +2065,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     );
   }
 
+  @autobind
   handleSelect(items: Array<any>, unSelectedItems: Array<any>) {
     const {
       store,
@@ -2074,81 +2121,18 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       .filter(item => !newItems.find(a => (a.__pristine || a) === item))
       .map(item => unSelectedItems.find(a => a.__pristine === item) || item);
 
-    // if (keepItemSelectionOnPageChange && store.selectedItems.length) {
-    //   const oldItems = store.selectedItems.concat();
-    //   const oldUnselectedItems = store.unSelectedItems.concat();
-
-    //   const isSameValue = (
-    //     a: Record<string, unknown>,
-    //     item: Record<string, unknown>
-    //   ) => {
-    //     const oldValue = a[primaryField || 'id'];
-    //     const itemValue = item[primaryField || 'id'];
-    //     const isSame = strictMode
-    //       ? oldValue === itemValue
-    //       : oldValue == itemValue;
-    //     return a === item || (oldValue && isSame);
-    //   };
-
-    //   items.forEach(item => {
-    //     const idx = findIndex(oldItems, a => isSameValue(a, item));
-
-    //     if (~idx) {
-    //       oldItems[idx] = item;
-    //     } else {
-    //       oldItems.push(item);
-    //     }
-
-    //     const idx2 = findIndex(oldUnselectedItems, a => isSameValue(a, item));
-
-    //     if (~idx2) {
-    //       oldUnselectedItems.splice(idx2, 1);
-    //     }
-    //   });
-
-    //   unSelectedItems.forEach(item => {
-    //     const idx = findIndex(oldUnselectedItems, a => isSameValue(a, item));
-
-    //     const idx2 = findIndex(oldItems, a => isSameValue(a, item));
-
-    //     if (~idx) {
-    //       oldUnselectedItems[idx] = item;
-    //     } else {
-    //       oldUnselectedItems.push(item);
-    //     }
-    //     !~idx && ~idx2 && oldItems.splice(idx2, 1);
-    //   });
-
-    //   newItems = oldItems;
-    //   newUnSelectedItems = oldUnselectedItems;
-
-    //   // const thisBatch = items.concat(unSelectedItems);
-    //   // let notInThisBatch = (item: any) =>
-    //   //   !find(
-    //   //     thisBatch,
-    //   //     a => a[primaryField || 'id'] == item[primaryField || 'id']
-    //   //   );
-
-    //   // newItems = store.selectedItems.filter(notInThisBatch);
-    //   // newUnSelectedItems = store.unSelectedItems.filter(notInThisBatch);
-
-    //   // newItems.push(...items);
-    //   // newUnSelectedItems.push(...unSelectedItems);
-    // }
-
     if (pickerMode && multiple === false && newItems.length > 1) {
       newUnSelectedItems.push.apply(
         newUnSelectedItems,
         newItems.splice(0, newItems.length - 1)
       );
     }
-    // 用 updateSelectData 导致 CRUD 无限刷新
-    // store.updateSelectData(newItems, newUnSelectedItems);
     store.setSelectedItems(newItems);
     store.setUnSelectedItems(newUnSelectedItems);
     onSelect && onSelect(newItems, newUnSelectedItems);
   }
 
+  @autobind
   handleChildPopOverOpen(popOver: any) {
     if (
       this.props.interval &&
@@ -2160,6 +2144,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     }
   }
 
+  @autobind
   handleChildPopOverClose(popOver: any) {
     const {stopAutoRefreshWhenModalIsOpen, silentPolling, interval} =
       this.props;
@@ -2176,6 +2161,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     }
   }
 
+  @autobind
   handleQuery(
     values: object,
     forceReload?: boolean,
@@ -2184,15 +2170,11 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     clearSelection?: boolean
   ) {
     const {
-      store,
-      syncLocation,
-      env,
       pageField,
-      perPageField,
       loadDataOnceFetchOnFilter
     } = this.props;
 
-    store.updateQuery(
+    this.updateQueryAndLocation(
       resetPage
         ? {
             // 有些交互场景完全不想重置
@@ -2200,12 +2182,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
             ...values
           }
         : values,
-      syncLocation && env && env.updateLocation
-        ? env.updateLocation
-        : undefined,
-      pageField,
-      perPageField,
-      replace
+      {replace}
     );
     return this.search(
       undefined,
@@ -2286,6 +2263,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     return this.handleAction(undefined, action, data, throwErrors);
   }
 
+  @autobind
   dispatchEvent(
     e: React.MouseEvent<any> | string,
     data: any,
@@ -2316,6 +2294,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     store.setUnSelectedItems(unSelected);
   }
 
+  @autobind
   clearSelection() {
     const {store, itemCheckableOn} = this.props;
     const [unchecked, checked] = partition(
@@ -2399,13 +2378,6 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
         .filter(item => item)
         .join(',')
     });
-
-    // const ctx = createObject(store.data, {
-    //     ...store.query,
-    //     items: childProps.items,
-    //     selectedItems: childProps.selectedItems,
-    //     unSelectedItems: childProps.unSelectedItems
-    // });
 
     if (
       bulkActions &&
@@ -2761,37 +2733,45 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     const {render, store, mobileUI, translate: __, testIdBuilder} = this.props;
     const type = (toolbar as Schema).type || toolbar;
 
-    if (type === 'bulkActions' || type === 'bulk-actions') {
-      return this.renderBulkActions(childProps);
-    } else if (type === 'pagination') {
-      return this.renderPagination(toolbar as AMISPaginationSchema);
-    } else if (type === 'statistics') {
-      return this.renderStatistics();
-    } else if (type === 'switch-per-page') {
-      return this.renderSwitchPerPage(childProps);
-    } else if (type === 'load-more') {
-      return this.renderLoadMore();
-    } else if (type === 'filter-toggler') {
-      return this.renderFilterToggler();
-    } else if (type === 'export-csv') {
-      return this.renderExportCSV(toolbar as Schema);
-    } else if (type === 'reload') {
-      let reloadButton: AMISButtonSchema = {
-        label: '',
-        icon: 'fa fa-sync',
-        tooltip: __('reload'),
-        tooltipPlacement: 'top',
-        type: 'button'
-      };
-      if (typeof toolbar === 'object') {
-        reloadButton = {...reloadButton, ...omit(toolbar, ['type', 'align'])};
-      }
-      return render(`toolbar/${index}`, reloadButton, {
-        onAction: () => {
-          this.reload();
+    // 内置工具栏类型 → 渲染方法映射
+    const builtinRenderers: Record<
+      string,
+      () => React.ReactNode
+    > = {
+      'bulkActions': () => this.renderBulkActions(childProps),
+      'bulk-actions': () => this.renderBulkActions(childProps),
+      'pagination': () =>
+        this.renderPagination(toolbar as AMISPaginationSchema),
+      'statistics': () => this.renderStatistics(),
+      'switch-per-page': () => this.renderSwitchPerPage(childProps),
+      'load-more': () => this.renderLoadMore(),
+      'filter-toggler': () => this.renderFilterToggler(),
+      'export-csv': () => this.renderExportCSV(toolbar as Schema),
+      'reload': () => {
+        let reloadButton: AMISButtonSchema = {
+          label: '',
+          icon: 'fa fa-sync',
+          tooltip: __('reload'),
+          tooltipPlacement: 'top',
+          type: 'button'
+        };
+        if (typeof toolbar === 'object') {
+          reloadButton = {
+            ...reloadButton,
+            ...omit(toolbar, ['type', 'align'])
+          };
         }
-      });
-    } else if (Array.isArray(toolbar)) {
+        return render(`toolbar/${index}`, reloadButton, {
+          onAction: () => this.reload()
+        });
+      }
+    };
+
+    if (typeof type === 'string' && builtinRenderers[type]) {
+      return builtinRenderers[type]();
+    }
+
+    if (Array.isArray(toolbar)) {
       const children: Array<any> = toolbar
         .filter((toolbar: any) => isVisible(toolbar, store.toolbarData))
         .map((toolbar, index) => ({
@@ -2857,6 +2837,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     });
   }
 
+  @autobind
   renderHeaderToolbar(
     childProps: any,
     toolbarRenderer?: (
@@ -2886,6 +2867,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     );
   }
 
+  @autobind
   renderFooterToolbar(
     childProps: any,
     toolbarRenderer?: (toolbar: SchemaNode, index: number) => React.ReactNode
@@ -3065,6 +3047,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     );
   }
 
+  @autobind
   filterItemIndex(index: number | string) {
     const {store} = this.props;
     const indexes = `${index}`.split('.').map(index => parseInt(index, 10));

@@ -1947,3 +1947,265 @@ test('25. CRUD Table Cell sync data to store', async () => {
   const listDoms2 = container.querySelectorAll('.cxd-ListItem-title');
   expect(listDoms2.length).toEqual(0);
 });
+
+test('26. loadDataOnce + loadDataOnceFetchOnFilter: false — filter submit should reset page to 1', async () => {
+  // jsdom 不支持 scrollIntoView，mock 避免报错
+  Element.prototype.scrollIntoView = jest.fn();
+
+  // 生成 30 条数据用于前端分页
+  const manyRows = Array.from({length: 30}, (_, i) => ({
+    engine: i < 15 ? 'Trident' : 'Gecko',
+    browser: `Browser ${i + 1}`,
+    platform: `Platform ${i + 1}`,
+    version: String((i % 5) + 1),
+    grade: ['A', 'B', 'C', 'D', 'E'][i % 5],
+    __id: i + 1
+  }));
+
+  const mockFetcher = jest.fn(async () => ({
+    status: 200,
+    headers: {},
+    data: {
+      status: 0,
+      msg: '',
+      data: {
+        count: manyRows.length,
+        rows: manyRows
+      }
+    }
+  }));
+
+  const {container, findByText} = render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'crud',
+          syncLocation: false,
+          api: '/api/mock2/sample',
+          loadDataOnce: true,
+          loadDataOnceFetchOnFilter: false,
+          defaultParams: {perPage: 10},
+          filter: {
+            title: '条件搜索',
+            body: [
+              {
+                type: 'input-text',
+                name: 'engine',
+                placeholder: '引擎',
+                clearable: true
+              }
+            ]
+          },
+          columns: [
+            {name: '__id', label: 'ID'},
+            {name: 'engine', label: 'Rendering engine'},
+            {name: 'browser', label: 'Browser'},
+            {name: 'platform', label: 'Platform(s)'},
+            {name: 'version', label: 'Engine version'},
+            {name: 'grade', label: 'CSS grade'}
+          ]
+        }
+      },
+      {},
+      makeEnv({fetcher: mockFetcher})
+    )
+  );
+
+  // 等待初始数据加载
+  await waitFor(() => {
+    expect(container.querySelectorAll('tbody>tr').length).toBe(10);
+  });
+
+  // 初始只请求一次 API
+  expect(mockFetcher).toHaveBeenCalledTimes(1);
+
+  // 翻到第 2 页 - 点击下一页按钮
+  const nextBtn = container.querySelector(
+    '.cxd-Crud-pager .cxd-Pagination-next'
+  ) as HTMLElement;
+  expect(nextBtn).not.toBeNull();
+  fireEvent.click(nextBtn);
+
+  await waitFor(() => {
+    const firstId = container.querySelector(
+      'tbody>tr:first-child .cxd-PlainField'
+    );
+    expect(firstId?.textContent).toBe('11');
+  });
+
+  // 确认没有额外的 API 请求（前端分页）
+  expect(mockFetcher).toHaveBeenCalledTimes(1);
+
+  // 在搜索框中输入过滤条件并提交
+  const engineInput = container.querySelector(
+    '.cxd-Crud-filter input[name="engine"]'
+  ) as HTMLInputElement;
+  expect(engineInput).not.toBeNull();
+  fireEvent.change(engineInput, {target: {value: 'Trident'}});
+  await wait(100);
+
+  const searchBtn = await findByText('搜索');
+  fireEvent.click(searchBtn);
+
+  // 关键验证：提交搜索后 page 应该回到第 1 页
+  // 等待直到第一行的 ID 变为 1（Trident 的第一条）
+  await waitFor(() => {
+    const firstId = container.querySelector(
+      'tbody>tr:first-child .cxd-PlainField'
+    );
+    expect(firstId?.textContent).toBe('1');
+  });
+
+  // 过滤后 Trident 有 15 条，第一页显示 10 条
+  expect(container.querySelectorAll('tbody>tr').length).toBe(10);
+
+  // 确认分页高亮在第 1 页
+  const activePageItem = container.querySelector(
+    '.cxd-Crud-pager .cxd-Pagination-pager-item.is-active'
+  );
+  expect(activePageItem?.textContent).toBe('1');
+
+  // 确认没有额外的 API 请求（前端过滤模式）
+  expect(mockFetcher).toHaveBeenCalledTimes(1);
+
+  // 等待异步操作完成
+  await wait(500);
+});
+
+test('27. loadDataOnce + loadDataOnceFetchOnFilter: false — filter reset should reset page to 1', async () => {
+  // jsdom 不支持 scrollIntoView，mock 避免报错
+  Element.prototype.scrollIntoView = jest.fn();
+
+  // 生成 30 条数据用于前端分页
+  const manyRows = Array.from({length: 30}, (_, i) => ({
+    engine: i < 15 ? 'Trident' : 'Gecko',
+    browser: `Browser ${i + 1}`,
+    platform: `Platform ${i + 1}`,
+    version: String((i % 5) + 1),
+    grade: ['A', 'B', 'C', 'D', 'E'][i % 5],
+    __id: i + 1
+  }));
+
+  const mockFetcher = jest.fn(async () => ({
+    status: 200,
+    headers: {},
+    data: {
+      status: 0,
+      msg: '',
+      data: {
+        count: manyRows.length,
+        rows: manyRows
+      }
+    }
+  }));
+
+  const {container, findByText} = render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'crud',
+          syncLocation: false,
+          api: '/api/mock2/sample',
+          loadDataOnce: true,
+          loadDataOnceFetchOnFilter: false,
+          defaultParams: {perPage: 10},
+          filter: {
+            title: '条件搜索',
+            body: [
+              {
+                type: 'input-text',
+                name: 'engine',
+                placeholder: '引擎',
+                clearable: true
+              }
+            ],
+            actions: [
+              {type: 'submit', label: '搜索', primary: true},
+              {type: 'reset', label: '重置'}
+            ]
+          },
+          columns: [
+            {name: '__id', label: 'ID'},
+            {name: 'engine', label: 'Rendering engine'},
+            {name: 'browser', label: 'Browser'},
+            {name: 'platform', label: 'Platform(s)'},
+            {name: 'version', label: 'Engine version'},
+            {name: 'grade', label: 'CSS grade'}
+          ]
+        }
+      },
+      {},
+      makeEnv({fetcher: mockFetcher})
+    )
+  );
+
+  // 等待初始数据加载
+  await waitFor(() => {
+    expect(container.querySelectorAll('tbody>tr').length).toBe(10);
+  });
+
+  expect(mockFetcher).toHaveBeenCalledTimes(1);
+
+  // 先提交搜索以进入过滤状态
+  const engineInput = container.querySelector(
+    '.cxd-Crud-filter input[name="engine"]'
+  ) as HTMLInputElement;
+  fireEvent.change(engineInput, {target: {value: 'Trident'}});
+  await wait(100);
+
+  const searchBtn = await findByText('搜索');
+  fireEvent.click(searchBtn);
+
+  // 等待过滤结果渲染：过滤后只有 15 条(2页)，初始有 30 条(3页)
+  await waitFor(() => {
+    const pagerItems = container.querySelectorAll(
+      '.cxd-Crud-pager .cxd-Pagination-pager-item'
+    );
+    expect(pagerItems.length).toBe(2);
+  });
+
+  // 翻到第 2 页（过滤后）
+  const nextBtn2 = container.querySelector(
+    '.cxd-Crud-pager .cxd-Pagination-next'
+  ) as HTMLElement;
+  expect(nextBtn2).not.toBeNull();
+  fireEvent.click(nextBtn2);
+
+  await waitFor(() => {
+    const firstId = container.querySelector(
+      'tbody>tr:first-child .cxd-PlainField'
+    );
+    expect(firstId?.textContent).toBe('11');
+  });
+
+  expect(mockFetcher).toHaveBeenCalledTimes(1);
+
+  // 点击重置按钮
+  const resetBtn = await findByText('重置');
+  fireEvent.click(resetBtn);
+
+  // 关键验证：重置后 page 应该回到第 1 页
+  await waitFor(() => {
+    const firstId = container.querySelector(
+      'tbody>tr:first-child .cxd-PlainField'
+    );
+    expect(firstId?.textContent).toBe('1');
+  });
+
+  // 重置后应该显示所有 30 条中的前 10 条
+  expect(container.querySelectorAll('tbody>tr').length).toBe(10);
+
+  // 确认分页高亮在第 1 页
+  const activePageItemAfterReset = container.querySelector(
+    '.cxd-Crud-pager .cxd-Pagination-pager-item.is-active'
+  );
+  expect(activePageItemAfterReset?.textContent).toBe('1');
+
+  // 确认没有额外的 API 请求
+  expect(mockFetcher).toHaveBeenCalledTimes(1);
+
+  // 等待异步操作完成
+  await wait(500);
+});
