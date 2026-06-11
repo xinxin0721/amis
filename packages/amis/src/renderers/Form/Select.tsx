@@ -278,6 +278,10 @@ export default class SelectControl extends React.Component<SelectProps, any> {
       }
     }
 
+    if (multiple && !joinValues && !newValue) {
+      newValue = [];
+    }
+
     return newValue;
   }
 

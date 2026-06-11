@@ -1010,3 +1010,101 @@ test('Choose default search results should be more relevant', async () => {
 
   expect(container.querySelectorAll('[role="option"]').length).toBe(2);
 });
+
+test('Select: multiple with joinValues:false should output empty array on clear', async () => {
+  const onSubmit = jest.fn();
+  const {container, findByText, getByText} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'select',
+            name: 'select',
+            multiple: true,
+            joinValues: false,
+            clearable: true,
+            options: [
+              {label: 'A', value: 'a'},
+              {label: 'B', value: 'b'},
+              {label: 'C', value: 'c'}
+            ]
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  // 打开下拉并选中两个选项
+  fireEvent.click(await findByText('请选择'));
+  await wait(200);
+  fireEvent.click(await findByText('A'));
+  await wait(200);
+  fireEvent.click(await findByText('B'));
+  await wait(200);
+
+  // 点击清空按钮
+  const clearBtn = container.querySelector('.cxd-Select-clear');
+  expect(clearBtn).toBeInTheDocument();
+  fireEvent.click(clearBtn!);
+  await wait(200);
+
+  // 提交表单，验证值为空数组
+  fireEvent.click(getByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).toHaveBeenCalled();
+  const formData = onSubmit.mock.calls[0][0];
+  expect(formData.select).toEqual([]);
+});
+
+test('Select: multiple with joinValues:false extractValue:false should keep option objects', async () => {
+  const onSubmit = jest.fn();
+  const {container, findByText, getByText} = render(
+    amisRender(
+      {
+        type: 'form',
+        submitText: 'Submit',
+        body: [
+          {
+            type: 'select',
+            name: 'select',
+            multiple: true,
+            joinValues: false,
+            extractValue: false,
+            clearable: true,
+            options: [
+              {label: 'A', value: 'a'},
+              {label: 'B', value: 'b'},
+              {label: 'C', value: 'c'}
+            ]
+          }
+        ]
+      },
+      {onSubmit},
+      makeEnv({})
+    )
+  );
+
+  // 打开下拉并选中两个选项
+  fireEvent.click(await findByText('请选择'));
+  await wait(200);
+  fireEvent.click(await findByText('A'));
+  await wait(200);
+  fireEvent.click(await findByText('B'));
+  await wait(200);
+
+  // 提交表单，验证值为 option 对象数组
+  fireEvent.click(getByText('Submit'));
+  await wait(200);
+
+  expect(onSubmit).toHaveBeenCalled();
+  const formData = onSubmit.mock.calls[0][0];
+  expect(formData.select).toEqual([
+    {label: 'A', value: 'a'},
+    {label: 'B', value: 'b'}
+  ]);
+});
